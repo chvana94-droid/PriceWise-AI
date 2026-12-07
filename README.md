@@ -6,8 +6,12 @@
 
 > **Data Honesty Notice:** PriceWise AI uses synthetic demonstration price data generated for training and demonstration — not live marketplace prices. All prices are displayed in Indian Rupees (₹).
 
-## Current Build Status (Stage 1)
-- Project folder structure, virtual environment, Flask application factory, configuration, Indian Rupee (`₹`) formatter, SVG branding, responsive design system, Home & About pages, navigation to all 12 pages, and Stage 1 pytest checks.
+## Current Build Status (Stage 2)
+- **Stage 1:** Project structure, Flask app factory, Indian Rupee (`₹`) formatter, SVG branding, responsive design system, Home & About pages, and Stage 1 tests.
+- **Stage 2:** 18-product demo catalogue across all 15 categories, 18 unique locally generated product images, searchable/filterable/sortable/paginated Catalogue page, Product Details page with related products, and `/api/products` JSON endpoint.
+
+## Image Attributions
+All 18 product illustrations (`app/static/images/products/1.jpg`–`18.jpg` and `fallback.jpg`) were generated locally using Python Pillow (`scripts/generate_product_images.py`) so every product has a distinct, copyright-clear visual that loads reliably offline during evaluation.
 
 ## Windows Setup & Run (PowerShell)
 

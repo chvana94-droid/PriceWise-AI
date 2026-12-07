@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} — {{ app_name }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('main.home') }}">Home</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('products.catalogue') }}">Catalogue</a></li>
+    <li class="breadcrumb-item">
+      <a href="{{ url_for('products.catalogue', category=product.category) }}">{{ product.category }}</a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page">{{ product.sku }}</li>
+  </ol>
+</nav>
+
+<div class="row g-4 mb-5">
+  <!-- Product Image -->
+  <div class="col-lg-5">
+    <div class="pw-card p-3">
+      <img
+        src="{{ url_for('static', filename=product.image_path) }}"
+        alt="{{ product.name }}"
+        class="img-fluid rounded-3 w-100"
+        onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/products/fallback.jpg') }}';"
+      >
+      <div class="d-flex justify-content-between align-items-center mt-3 small text-muted">
+        <span class="pw-badge badge-synthetic">{{ product.data_source_label }}</span>
+        <span>SKU: <strong>{{ product.sku }}</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pricing & Decision Overview -->
+  <div class="col-lg-7">
+    <div class="pw-card p-4 h-100">
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+        <span class="pw-badge badge-ml">{{ product.category }}</span>
+        <span class="text-muted small fw-semibold">Brand: {{ product.brand }}</span>
+      </div>
+
+      <h1 class="h3 fw-bold mb-2">{{ product.name }}</h1>
+      <p class="text-muted mb-3">{{ product.description }}</p>
+
+      <div class="d-flex align-items-center gap-3 small text-muted mb-3">
+        <span><i class="bi bi-star-fill text-warning me-1"></i><strong>{{ product.rating_sample }}</strong> / 5 (Sample rating)</span>
+        <span><i class="bi bi-fire text-danger me-1"></i>Popularity: <strong>{{ product.popularity_sample }}</strong>/100 (Sample data)</span>
+      </div>
+
+      <!-- INR Price Block -->
+      <div class="p-3 rounded-3 mb-4" style="background-color: var(--pw-bg); border: 1px solid var(--pw-border);">
+        <div class="d-flex flex-wrap align-items-baseline gap-3 mb-2">
+          <span class="display-6 fw-bold text-dark">{{ product.current_price | inr }}</span>
+          {% if product.previous_price > product.current_price %}
+            <span class="fs-5 pw-price-old">{{ product.previous_price | inr }}</span>
+            <span class="pw-badge badge-drop">-{{ product.discount_pct }}% ({{ product.change_pct }}%)</span>
+          {% endif %}
+        </div>
+
+        <div class="row g-2 text-center mt-2">
+          <div class="col-4">
+            <div class="p-2 bg-white rounded-3 border">
+              <div class="small text-muted">Historical Min</div>
+              <div class="fw-bold text-success">{{ product.min_price | inr }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 bg-white rounded-3 border">
+              <div class="small text-muted">Historical Avg</div>
+              <div class="fw-bold text-dark">{{ product.avg_price | inr }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 bg-white rounded-3 border">
+              <div class="small text-muted">Historical Max</div>
+              <div class="fw-bold text-danger">{{ product.max_price | inr }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="small text-muted mt-2">
+          Note: Stage 2 uses temporary demo seed values. Live metrics computed from 730-day PriceHistory arrive in Stage 3.
+        </div>
+      </div>
+
+      <!-- Upcoming Stage Modules Notice (no fake buttons) -->
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="p-3 rounded-3 border h-100">
+            <div class="fw-bold small mb-1"><i class="bi bi-graph-up text-primary me-1"></i> Interactive Price Chart</div>
+            <p class="small text-muted mb-0">
+              7D / 30D / 90D / 6M / 1Y Chart.js price history arrives in Stage 3.
+            </p>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="p-3 rounded-3 border h-100">
+            <div class="fw-bold small mb-1"><i class="bi bi-cpu text-primary me-1"></i> ML Forecast &amp; Smart Advice</div>
+            <p class="small text-muted mb-0">
+              7/15/30-day INR forecasts &amp; buying rules arrive in Stages 5–6; Wishlist &amp; Alerts in Stages 7–8.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Related Products -->
+<section>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h4 fw-bold mb-0">Related Demo Products</h2>
+    <a href="{{ url_for('products.catalogue') }}" class="btn btn-pw-outline btn-sm">Back to Catalogue</a>
+  </div>
+  <div class="row g-4">
+    {% for item in related_products %}
+      <div class="col-md-4">
+        {% include "partials/product_card.html" %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Product Catalogue — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1">Demo Product Catalogue</h1>
+    <p class="text-muted mb-0">
+      Showing <strong>{{ result.display_start }}–{{ result.display_end }}</strong> of
+      <strong>{{ result.total }}</strong> demo products (all values in ₹)
+    </p>
+  </div>
+  <span class="pw-badge badge-synthetic">
+    <i class="bi bi-database"></i> Temporary Demo Seed (Stage 2) — Live PriceHistory in Stage 3
+  </span>
+</div>
+
+{% if result.validation_error %}
+  <div class="alert alert-warning rounded-3" role="alert">
+    <i class="bi bi-exclamation-triangle me-1"></i> {{ result.validation_error }}
+  </div>
+{% endif %}
+
+<div class="row g-4">
+  <!-- Filters Sidebar -->
+  <aside class="col-lg-3">
+    <div class="pw-card p-3 p-lg-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-funnel me-1 text-primary"></i> Filters</h2>
+        <a href="{{ url_for('products.catalogue') }}" class="small text-decoration-none">Reset</a>
+      </div>
+
+      <form id="catalogueFilterForm" action="{{ url_for('products.catalogue') }}" method="get">
+        <div class="mb-3">
+          <label for="filterSearch" class="form-label small fw-semibold">Search</label>
+          <input id="filterSearch" type="search" name="q" class="form-control form-control-sm"
+                 placeholder="Name, brand, SKU..." value="{{ filters.q }}">
+        </div>
+
+        <div class="mb-3">
+          <label for="filterCategory" class="form-label small fw-semibold">Category</label>
+          <select id="filterCategory" name="category" class="form-select form-select-sm">
+            <option value="">All Categories (15)</option>
+            {% for cat in categories %}
+              <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label for="filterBrand" class="form-label small fw-semibold">Brand</label>
+          <select id="filterBrand" name="brand" class="form-select form-select-sm">
+            <option value="">All Brands</option>
+            {% for br in brands %}
+              <option value="{{ br }}" {% if filters.brand == br %}selected{% endif %}>{{ br }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label for="filterMinPrice" class="form-label small fw-semibold">Min ₹</label>
+            <input id="filterMinPrice" type="number" min="0" step="1" name="min_price"
+                   class="form-control form-control-sm" placeholder="0" value="{{ filters.min_price }}">
+          </div>
+          <div class="col-6">
+            <label for="filterMaxPrice" class="form-label small fw-semibold">Max ₹</label>
+            <input id="filterMaxPrice" type="number" min="0" step="1" name="max_price"
+                   class="form-control form-control-sm" placeholder="1,00,000" value="{{ filters.max_price }}">
+          </div>
+        </div>
+        <div id="priceRangeClientError" class="small text-danger mb-2 d-none"></div>
+
+        <div class="mb-3">
+          <label for="filterSort" class="form-label small fw-semibold">Sort By</label>
+          <select id="filterSort" name="sort" class="form-select form-select-sm">
+            {% for key, label in sort_options %}
+              <option value="{{ key }}" {% if filters.sort == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="d-grid gap-2">
+          <button type="submit" class="btn btn-pw-primary btn-sm">Apply Filters</button>
+          <a href="{{ url_for('products.catalogue') }}" class="btn btn-pw-outline btn-sm">Reset Filters</a>
+        </div>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Product Grid -->
+  <section class="col-lg-9">
+    {% if products %}
+      <div class="row g-4">
+        {% for item in products %}
+          <div class="col-sm-6 col-xl-4">
+            {% include "partials/product_card.html" %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <!-- Pagination -->
+      {% if result.total_pages > 1 %}
+        <nav class="mt-4" aria-label="Catalogue pagination">
+          <ul class="pagination justify-content-center mb-0">
+            <li class="page-item {% if result.page <= 1 %}disabled{% endif %}">
+              <a class="page-link"
+                 href="{{ url_for('products.catalogue', q=filters.q, category=filters.category, brand=filters.brand, min_price=filters.min_price, max_price=filters.max_price, sort=filters.sort, page=result.page - 1) }}">
+                Previous
+              </a>
+            </li>
+            {% for p in range(1, result.total_pages + 1) %}
+              <li class="page-item {% if p == result.page %}active{% endif %}">
+                <a class="page-link"
+                   href="{{ url_for('products.catalogue', q=filters.q, category=filters.category, brand=filters.brand, min_price=filters.min_price, max_price=filters.max_price, sort=filters.sort, page=p) }}">
+                  {{ p }}
+                </a>
+              </li>
+            {% endfor %}
+            <li class="page-item {% if result.page >= result.total_pages %}disabled{% endif %}">
+              <a class="page-link"
+                 href="{{ url_for('products.catalogue', q=filters.q, category=filters.category, brand=filters.brand, min_price=filters.min_price, max_price=filters.max_price, sort=filters.sort, page=result.page + 1) }}">
+                Next
+              </a>
+            </li>
+          </ul>
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="pw-card p-5 text-center">
+        <i class="bi bi-search display-5 text-muted mb-3 d-block"></i>
+        <h2 class="h5 fw-bold mb-2">No demo products matched your filters</h2>
+        <p class="text-muted mb-3">Try clearing the search term or widening your INR price range.</p>
+        <a href="{{ url_for('products.catalogue') }}" class="btn btn-pw-primary btn-sm">
+          Reset All Filters
+        </a>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+  <script src="{{ url_for('static', filename='js/catalogue.js') }}"></script>
+{% endblock %}

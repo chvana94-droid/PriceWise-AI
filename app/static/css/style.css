@@ -250,6 +250,22 @@ select:focus-visible {
   text-decoration: line-through;
 }
 
+.pw-product-thumb {
+  overflow: hidden;
+  border-radius: 12px;
+  background-color: var(--pw-surface-alt);
+}
+
+.pw-product-thumb img {
+  aspect-ratio: 800 / 520;
+  object-fit: cover;
+  transition: transform var(--pw-transition);
+}
+
+.pw-card-hover:hover .pw-product-thumb img {
+  transform: scale(1.02);
+}
+
 /* Architecture diagram boxes on About page */
 .pw-arch-box {
   background: var(--pw-surface);
