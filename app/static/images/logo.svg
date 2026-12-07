@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 44" width="210" height="44" role="img" aria-label="PriceWise AI logo">
+  <defs>
+    <linearGradient id="pwGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+  <!-- Shopping bag / price badge mark -->
+  <rect x="2" y="4" width="36" height="36" rx="10" fill="url(#pwGrad)"/>
+  <path d="M14 14.5C14 11.5 16.5 9 20 9C23.5 9 26 11.5 26 14.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="10" y="14.5" width="20" height="19" rx="4" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-width="1.8"/>
+  <!-- Falling/rising analytics price-trend line -->
+  <polyline points="13,21 17.5,25.5 21.5,22 26.5,28" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="23.5,28 26.5,28 26.5,25" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Brand wordmark -->
+  <text x="48" y="29" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="21" font-weight="700" fill="#0F172A" letter-spacing="-0.4">PriceWise</text>
+  <text x="155" y="29" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="21" font-weight="800" fill="#7C3AED" letter-spacing="-0.4">AI</text>
+</svg>

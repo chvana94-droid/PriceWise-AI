@@ -1,0 +1,31 @@
+<div class="pw-card pw-card-hover h-100 p-3 d-flex flex-column">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <span class="pw-badge badge-synthetic">Demo Preview</span>
+    <span class="pw-badge badge-drop">-{{ item.discount_pct }}%</span>
+  </div>
+  <div class="small text-muted fw-semibold">{{ item.brand }} &bull; {{ item.category }}</div>
+  <h3 class="h6 fw-bold mt-1 mb-2">{{ item.name }}</h3>
+
+  <div class="d-flex align-items-baseline gap-2 mb-2">
+    <span class="pw-price-current">{{ item.current_price | inr }}</span>
+    <span class="pw-price-old">{{ item.previous_price | inr }}</span>
+  </div>
+
+  <div class="mb-3">
+    <span class="pw-badge {{ item.badge_class }}">
+      <i class="bi bi-stars"></i> {{ item.recommendation }}
+    </span>
+    <div class="small text-muted mt-1">
+      <span class="pw-badge badge-ml me-1">ML Forecast</span> {{ item.forecast_text }}
+    </div>
+  </div>
+
+  <div class="mt-auto d-flex gap-2">
+    <a href="{{ url_for('products.detail', product_id=item.id) }}" class="btn btn-pw-primary btn-sm flex-grow-1">
+      View Details
+    </a>
+    <a href="{{ url_for('alerts.index') }}" class="btn btn-pw-outline btn-sm" title="Track Price">
+      <i class="bi bi-bell"></i>
+    </a>
+  </div>
+</div>

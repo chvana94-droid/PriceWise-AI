@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}About Project — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <span class="pw-badge badge-ml mb-2"><i class="bi bi-mortarboard"></i> College Mini-Project Overview</span>
+  <h1 class="h2 fw-bold mb-2">{{ official_title }}</h1>
+  <p class="text-muted mb-0">
+    <strong>{{ app_name }}</strong> — <em>"{{ app_tagline }}"</em> &bull; Domain: Artificial Intelligence &amp; Machine Learning
+  </p>
+</div>
+
+<!-- Problem Statement & Objectives -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="pw-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-3"><i class="bi bi-bullseye text-primary me-2"></i>Problem Statement</h2>
+      <p class="text-muted">
+        Online product prices fluctuate frequently across festive sales, weekend discounts, and inventory shifts.
+        Shoppers often buy right before a drop or miss good deals because manual price checking is tedious and
+        raw price history alone does not tell whether waiting is likely to save money.
+      </p>
+      <h3 class="h6 fw-bold mt-3 mb-2">Existing vs. Proposed System</h3>
+      <ul class="text-muted small mb-0">
+        <li><strong>Existing:</strong> Basic price trackers only show past charts without forecasting or explainable buying advice.</li>
+        <li><strong>Proposed ({{ app_name }}):</strong> Combines multi-horizon ML forecasting (7, 15, and 30 days), uncertainty bounds, transparent rule-based recommendations, and automated INR email alerts.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="pw-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-3"><i class="bi bi-check2-circle text-success me-2"></i>Project Objectives</h2>
+      <ul class="text-muted mb-0">
+        <li class="mb-2">Analyse multi-year daily e-commerce price history in Indian Rupees (₹).</li>
+        <li class="mb-2">Train and compare Linear Regression, Random Forest, XGBoost (and optional LSTM) using strict chronological splits without data leakage.</li>
+        <li class="mb-2">Provide explainable recommendations (<em>Buy Now</em>, <em>Wait for Price Drop</em>, <em>Good Deal</em>, <em>Price May Increase</em>).</li>
+        <li class="mb-2">Support wishlists, target-price alerts, real SMTP email notifications, product comparison, savings calculator, and a price-drop calendar.</li>
+        <li>Maintain complete data honesty by separating synthetic demo data, authorized CSV imports, and ML forecasts.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- System Architecture Diagram -->
+<div class="pw-card p-4 mb-4">
+  <h2 class="h5 fw-bold mb-3"><i class="bi bi-diagram-3 text-primary me-2"></i>System Architecture</h2>
+  <div class="row g-3 align-items-stretch">
+    <div class="col-md-3">
+      <div class="pw-arch-box h-100">
+        <div class="fw-bold small text-uppercase text-primary mb-1">1. Data Layer</div>
+        <div class="fw-semibold mb-1">Price Sources &amp; SQLite</div>
+        <p class="small text-muted mb-0">
+          Pluggable <code>price_sources/</code> (synthetic generator + CSV import) stored in SQLAlchemy ORM tables.
+        </p>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="pw-arch-box purple h-100">
+        <div class="fw-bold small text-uppercase text-primary mb-1" style="color: var(--pw-accent) !important;">2. ML Engine</div>
+        <div class="fw-semibold mb-1">Features &amp; Forecasting</div>
+        <p class="small text-muted mb-0">
+          Lag, rolling, and sale-calendar features power 7/15/30-day predictions with MAE, RMSE, MAPE evaluation.
+        </p>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="pw-arch-box green h-100">
+        <div class="fw-bold small text-uppercase text-success mb-1">3. Decision &amp; Alerts</div>
+        <div class="fw-semibold mb-1">Rules &amp; SMTP Monitor</div>
+        <p class="small text-muted mb-0">
+          Transparent recommendation engine + APScheduler price checks + Gmail TLS notifications with deduplication.
+        </p>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="pw-arch-box h-100">
+        <div class="fw-bold small text-uppercase text-primary mb-1">4. Web UI &amp; API</div>
+        <div class="fw-semibold mb-1">Flask &amp; Chart.js 4</div>
+        <p class="small text-muted mb-0">
+          Responsive Bootstrap 5 templates, interactive ₹ charts, wishlist tracking, comparison, and dashboard.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ML Workflow, Data Honesty & Tech Stack -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="pw-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-3"><i class="bi bi-cpu text-primary me-2"></i>ML Workflow &amp; Model Comparison</h2>
+      <ol class="text-muted small mb-3">
+        <li class="mb-1"><strong>Feature Engineering:</strong> Past prices (lags 1–30), rolling mean/std/min/max, discounts, demand, and Indian sale calendar distance.</li>
+        <li class="mb-1"><strong>Chronological Split:</strong> 70% train / 15% validation / 15% untouched test per product with horizon gaps to prevent data leakage.</li>
+        <li class="mb-1"><strong>Models Compared:</strong> Naïve baseline, Linear Regression, Random Forest, XGBoost (plus optional LSTM with graceful fallback).</li>
+        <li><strong>Outputs:</strong> Best model per horizon saved via <code>joblib</code>; residual quantiles estimate confidence bands.</li>
+      </ol>
+      <div class="p-3 rounded-3 small" style="background-color: var(--pw-bg);">
+        <strong>Data Honesty Notice:</strong> Default prices are <em>synthetic demonstration data</em> generated for training and evaluation — not live Amazon/Flipkart prices. Forecasts are statistical estimates, never guarantees.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="pw-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-3"><i class="bi bi-layers text-primary me-2"></i>Technology Stack</h2>
+      <div class="row g-2 small">
+        <div class="col-sm-6"><strong>Backend:</strong> Python 3.12, Flask, Flask-SQLAlchemy, Flask-Login, Flask-WTF</div>
+        <div class="col-sm-6"><strong>Database:</strong> SQLite + SQLAlchemy ORM</div>
+        <div class="col-sm-6"><strong>Frontend:</strong> HTML5, CSS3, ES6 JS, Bootstrap 5.3, Chart.js 4</div>
+        <div class="col-sm-6"><strong>ML:</strong> pandas, numpy, scikit-learn, xgboost, joblib</div>
+        <div class="col-sm-6"><strong>Notifications:</strong> Python <code>smtplib</code> (TLS) + APScheduler</div>
+        <div class="col-sm-6"><strong>Testing &amp; Tools:</strong> pytest, Git, GitHub, VS Code</div>
+      </div>
+      <hr>
+      <h3 class="h6 fw-bold">Limitations &amp; Future Scope</h3>
+      <p class="small text-muted mb-0">
+        Current prices are synthetic demo records rather than live marketplace feeds. Future scope includes connecting
+        authorized retailer APIs or verified CSV datasets via the built-in <code>price_sources/</code> interface.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

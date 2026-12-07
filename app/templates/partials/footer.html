@@ -1,0 +1,28 @@
+<footer class="pw-footer py-4 mt-5">
+  <div class="container">
+    <div class="row gy-3 align-items-center">
+      <div class="col-md-5">
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="PriceWise AI logo" height="30">
+        </div>
+        <p class="mb-1 fw-semibold text-dark">{{ app_tagline }}</p>
+        <p class="mb-0 small">{{ official_title }}</p>
+      </div>
+      <div class="col-md-4">
+        <div class="d-flex flex-wrap gap-3 small">
+          <a href="{{ url_for('main.home') }}" class="text-decoration-none text-muted">Home</a>
+          <a href="{{ url_for('products.catalogue') }}" class="text-decoration-none text-muted">Catalogue</a>
+          <a href="{{ url_for('dashboard.index') }}" class="text-decoration-none text-muted">AI Dashboard</a>
+          <a href="{{ url_for('main.calculator') }}" class="text-decoration-none text-muted">Calculator</a>
+          <a href="{{ url_for('main.about') }}" class="text-decoration-none text-muted">About</a>
+        </div>
+      </div>
+      <div class="col-md-3 text-md-end">
+        <span class="pw-badge badge-synthetic mb-1">
+          <i class="bi bi-info-circle"></i> Synthetic demo data — not live marketplace prices
+        </span>
+        <div class="small mt-1">All prices displayed in Indian Rupees (₹)</div>
+      </div>
+    </div>
+  </div>
+</footer>

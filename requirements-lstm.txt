@@ -1,0 +1,4 @@
+# Optional LSTM dependency (Stage 4).
+# TensorFlow is kept separate because it may not support every newest Python version.
+# PriceWise AI runs completely without it and marks LSTM as "Not available" if missing.
+tensorflow>=2.16.0,<2.19.0

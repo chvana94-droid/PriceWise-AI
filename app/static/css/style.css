@@ -1,0 +1,283 @@
+/* PriceWise AI Design System
+   Startup SaaS & Analytics aesthetic — clean surfaces, high contrast, subtle elevation */
+
+:root {
+  --pw-bg: #F7F8FC;
+  --pw-surface: #FFFFFF;
+  --pw-surface-alt: #F1F5F9;
+  --pw-text: #0F172A;
+  --pw-text-muted: #475569;
+  --pw-border: #E2E8F0;
+  --pw-primary: #2563EB;
+  --pw-primary-hover: #1D4ED8;
+  --pw-primary-soft: #EFF6FF;
+  --pw-accent: #7C3AED;
+  --pw-accent-soft: #F5F3FF;
+  --pw-green: #16A34A;
+  --pw-green-soft: #DCFCE7;
+  --pw-amber: #D97706;
+  --pw-amber-soft: #FEF3C7;
+  --pw-red: #DC2626;
+  --pw-red-soft: #FEE2E2;
+  --pw-radius-md: 12px;
+  --pw-radius-lg: 16px;
+  --pw-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --pw-shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -4px rgba(15, 23, 42, 0.04);
+  --pw-transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html, body {
+  min-height: 100%;
+  background-color: var(--pw-bg);
+  color: var(--pw-text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1 0 auto;
+}
+
+/* Accessible focus outlines */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--pw-primary);
+  outline-offset: 2px;
+}
+
+/* Sticky Navbar */
+.pw-navbar {
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--pw-border);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  z-index: 1030;
+}
+
+.pw-navbar .nav-link {
+  color: var(--pw-text-muted);
+  font-weight: 500;
+  font-size: 0.92rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  transition: color var(--pw-transition), background-color var(--pw-transition);
+}
+
+.pw-navbar .nav-link:hover,
+.pw-navbar .nav-link.active {
+  color: var(--pw-primary);
+  background-color: var(--pw-primary-soft);
+}
+
+.pw-search-group {
+  max-width: 280px;
+}
+
+.pw-search-group .form-control {
+  border-radius: 10px 0 0 10px;
+  border-color: var(--pw-border);
+  font-size: 0.9rem;
+}
+
+.pw-search-group .btn {
+  border-radius: 0 10px 10px 0;
+}
+
+/* Cards & Surfaces */
+.pw-card {
+  background-color: var(--pw-surface);
+  border: 1px solid var(--pw-border);
+  border-radius: var(--pw-radius-lg);
+  box-shadow: var(--pw-shadow-sm);
+  transition: transform var(--pw-transition), box-shadow var(--pw-transition);
+}
+
+.pw-card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--pw-shadow-md);
+}
+
+/* Buttons */
+.btn-pw-primary {
+  background-color: var(--pw-primary);
+  border-color: var(--pw-primary);
+  color: #FFFFFF;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 0.58rem 1.15rem;
+  transition: background-color var(--pw-transition), transform var(--pw-transition);
+}
+
+.btn-pw-primary:hover {
+  background-color: var(--pw-primary-hover);
+  border-color: var(--pw-primary-hover);
+  color: #FFFFFF;
+}
+
+.btn-pw-accent {
+  background-color: var(--pw-accent);
+  border-color: var(--pw-accent);
+  color: #FFFFFF;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 0.58rem 1.15rem;
+  transition: opacity var(--pw-transition);
+}
+
+.btn-pw-accent:hover {
+  opacity: 0.92;
+  color: #FFFFFF;
+}
+
+.btn-pw-outline {
+  background-color: var(--pw-surface);
+  border: 1px solid var(--pw-border);
+  color: var(--pw-text);
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 0.55rem 1.1rem;
+  transition: border-color var(--pw-transition), background-color var(--pw-transition);
+}
+
+.btn-pw-outline:hover {
+  border-color: var(--pw-primary);
+  background-color: var(--pw-primary-soft);
+  color: var(--pw-primary);
+}
+
+/* Semantic Badges & Chips */
+.pw-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+}
+
+.badge-drop,
+.badge-good {
+  background-color: var(--pw-green-soft);
+  color: #15803D;
+}
+
+.badge-caution {
+  background-color: var(--pw-amber-soft);
+  color: #B45309;
+}
+
+.badge-up {
+  background-color: var(--pw-red-soft);
+  color: #B91C1C;
+}
+
+.badge-ml {
+  background-color: var(--pw-accent-soft);
+  color: var(--pw-accent);
+}
+
+.badge-synthetic {
+  background-color: var(--pw-surface-alt);
+  color: var(--pw-text-muted);
+  border: 1px solid var(--pw-border);
+}
+
+/* Hero Section */
+.pw-hero {
+  background: radial-gradient(circle at top right, rgba(124, 58, 237, 0.12), transparent 45%),
+              radial-gradient(circle at bottom left, rgba(37, 99, 235, 0.1), transparent 45%),
+              #FFFFFF;
+  border: 1px solid var(--pw-border);
+  border-radius: var(--pw-radius-lg);
+  box-shadow: var(--pw-shadow-sm);
+}
+
+.pw-hero-title {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+}
+
+.pw-gradient-text {
+  background: linear-gradient(90deg, var(--pw-primary), var(--pw-accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Step icon circles */
+.pw-step-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  background-color: var(--pw-primary-soft);
+  color: var(--pw-primary);
+}
+
+.pw-step-icon.purple {
+  background-color: var(--pw-accent-soft);
+  color: var(--pw-accent);
+}
+
+.pw-step-icon.green {
+  background-color: var(--pw-green-soft);
+  color: var(--pw-green);
+}
+
+/* Product Card Preview */
+.pw-price-current {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--pw-text);
+}
+
+.pw-price-old {
+  font-size: 0.9rem;
+  color: var(--pw-text-muted);
+  text-decoration: line-through;
+}
+
+/* Architecture diagram boxes on About page */
+.pw-arch-box {
+  background: var(--pw-surface);
+  border: 1px solid var(--pw-border);
+  border-left: 4px solid var(--pw-primary);
+  border-radius: var(--pw-radius-md);
+  padding: 1rem;
+}
+
+.pw-arch-box.purple {
+  border-left-color: var(--pw-accent);
+}
+
+.pw-arch-box.green {
+  border-left-color: var(--pw-green);
+}
+
+/* Footer */
+.pw-footer {
+  background-color: #FFFFFF;
+  border-top: 1px solid var(--pw-border);
+  color: var(--pw-text-muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 767.98px) {
+  .pw-search-group {
+    max-width: 100%;
+    margin-top: 0.5rem;
+  }
+}

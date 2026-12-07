@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}{{ app_name }} — {{ app_tagline }}{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="pw-hero p-4 p-lg-5 mb-5">
+  <div class="row align-items-center gy-4">
+    <div class="col-lg-7">
+      <span class="pw-badge badge-ml mb-3">
+        <i class="bi bi-cpu"></i> AI-Powered Price Intelligence (INR ₹)
+      </span>
+      <h1 class="display-5 pw-hero-title mb-3">
+        <span class="pw-gradient-text">{{ app_tagline }}</span><br>
+        Make smarter buying decisions in ₹.
+      </h1>
+      <p class="lead text-muted mb-4">
+        {{ app_name }} analyses historical e-commerce price patterns with Machine Learning,
+        forecasts estimated 7, 15, and 30-day price movement, and alerts you when prices may drop.
+      </p>
+
+      <form action="{{ url_for('products.catalogue') }}" method="get" class="d-flex flex-column flex-sm-row gap-2 mb-3">
+        <label for="heroSearch" class="visually-hidden">Search products</label>
+        <input id="heroSearch" type="search" name="q" class="form-control form-control-lg rounded-3"
+               placeholder="Search smartphones, laptops, headphones, appliances...">
+        <button type="submit" class="btn btn-pw-primary btn-lg px-4 text-nowrap">
+          <i class="bi bi-search me-1"></i> Explore Catalogue
+        </button>
+      </form>
+
+      <div class="d-flex flex-wrap gap-2 align-items-center small text-muted">
+        <span class="pw-badge badge-synthetic">
+          <i class="bi bi-database"></i> Synthetic Demo Data
+        </span>
+        <span>Demonstrated prices are synthetic demo records — never live marketplace scraping.</span>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="pw-card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="fw-bold text-dark">Sample Decision Card</span>
+          <span class="pw-badge badge-ml">ML Forecast</span>
+        </div>
+        <div class="small text-muted mb-1">Example: Flagship Smartphone (Demo Preview)</div>
+        <div class="d-flex align-items-baseline gap-2 mb-3">
+          <span class="fs-3 fw-bold">{{ 54999 | inr }}</span>
+          <span class="pw-price-old">{{ 62999 | inr }}</span>
+          <span class="pw-badge badge-drop">-13%</span>
+        </div>
+        <div class="p-3 rounded-3 mb-3" style="background-color: var(--pw-bg);">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="text-muted">15-Day Estimated Forecast</span>
+            <span class="fw-bold text-success">{{ 51200 | inr }}</span>
+          </div>
+          <div class="d-flex justify-content-between small">
+            <span class="text-muted">Confidence Level</span>
+            <span class="fw-semibold">Medium</span>
+          </div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="pw-badge badge-drop"><i class="bi bi-clock-history"></i> WAIT FOR PRICE DROP</span>
+          <span class="small text-muted">Est., not guaranteed</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="mb-5">
+  <div class="text-center mb-4">
+    <h2 class="h3 fw-bold mb-1">How {{ app_name }} Works</h2>
+    <p class="text-muted mb-0">Three transparent steps from historical data to smart buying recommendations</p>
+  </div>
+  <div class="row g-4">
+    <div class="col-md-4">
+      <div class="pw-card p-4 h-100">
+        <div class="pw-step-icon mb-3"><i class="bi bi-graph-up-arrow"></i></div>
+        <h3 class="h5 fw-bold">1. Predict</h3>
+        <p class="text-muted mb-0">
+          Leakage-free lag, rolling, and seasonal features train Linear Regression, Random Forest,
+          and XGBoost models to estimate 7, 15, and 30-day prices.
+        </p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="pw-card p-4 h-100">
+        <div class="pw-step-icon purple mb-3"><i class="bi bi-bell-fill"></i></div>
+        <h3 class="h5 fw-bold">2. Track</h3>
+        <p class="text-muted mb-0">
+          Save products to your wishlist, set an INR target price, and receive email alerts
+          when a monitored price drops or reaches your goal.
+        </p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="pw-card p-4 h-100">
+        <div class="pw-step-icon green mb-3"><i class="bi bi-piggy-bank-fill"></i></div>
+        <h3 class="h5 fw-bold">3. Save</h3>
+        <p class="text-muted mb-0">
+          Follow clear rule-based buying labels (Buy Now, Wait for Price Drop, Good Deal,
+          Price May Increase) backed by exact INR numbers.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Categories Grid -->
+<section class="mb-5">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h2 class="h4 fw-bold mb-1">Featured Categories</h2>
+      <p class="text-muted small mb-0">15 e-commerce categories planned for the Stage 2 demo catalogue</p>
+    </div>
+    <a href="{{ url_for('products.catalogue') }}" class="btn btn-pw-outline btn-sm">
+      View All Categories <i class="bi bi-arrow-right ms-1"></i>
+    </a>
+  </div>
+  <div class="row g-3">
+    {% for cat in preview_categories %}
+      <div class="col-6 col-md-3">
+        <a href="{{ url_for('products.catalogue', category=cat.name) }}" class="text-decoration-none text-reset">
+          <div class="pw-card pw-card-hover p-3 h-100 d-flex align-items-center gap-3">
+            <div class="pw-step-icon flex-shrink-0"><i class="bi {{ cat.icon }}"></i></div>
+            <div>
+              <div class="fw-bold small">{{ cat.name }}</div>
+              <div class="text-muted" style="font-size: 0.78rem;">{{ cat.count }}</div>
+            </div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Featured Demo Preview Deals -->
+<section class="mb-5">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h2 class="h4 fw-bold mb-1">Trending Forecast Previews</h2>
+      <p class="text-muted small mb-0">Stage 1 static preview cards — live database products &amp; ML forecasts connect in Stages 2–5</p>
+    </div>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-pw-accent btn-sm">
+      Open AI Dashboard <i class="bi bi-cpu ms-1"></i>
+    </a>
+  </div>
+  <div class="row g-4">
+    {% for item in preview_deals %}
+      <div class="col-md-4">
+        {% include "partials/product_card.html" %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Call to Action & Data Honesty Banner -->
+<section class="pw-card p-4 p-lg-5 text-center">
+  <h2 class="h4 fw-bold mb-2">Ready to explore {{ official_title }}?</h2>
+  <p class="text-muted mb-3 mx-auto" style="max-width: 680px;">
+    Read the full project architecture, Machine Learning pipeline plan, and data honesty
+    guidelines on the About Project page.
+  </p>
+  <div class="d-flex justify-content-center gap-2 flex-wrap">
+    <a href="{{ url_for('main.about') }}" class="btn btn-pw-primary">
+      <i class="bi bi-info-circle me-1"></i> Read Project Overview
+    </a>
+    <a href="{{ url_for('products.catalogue') }}" class="btn btn-pw-outline">
+      Browse Catalogue
+    </a>
+  </div>
+</section>
+{% endblock %}

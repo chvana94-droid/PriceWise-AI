@@ -1,0 +1,74 @@
+<nav class="navbar navbar-expand-lg sticky-top pw-navbar" aria-label="Main navigation">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center" href="{{ url_for('main.home') }}">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="PriceWise AI logo" height="36">
+    </a>
+
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#pwMainNav"
+            aria-controls="pwMainNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="pwMainNav">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.home' %}active{% endif %}"
+             href="{{ url_for('main.home') }}">Home</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'products.catalogue' %}active{% endif %}"
+             href="{{ url_for('products.catalogue') }}">Catalogue</a>
+        </li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle {% if request.endpoint in ['dashboard.index', 'dashboard.history', 'main.calendar', 'products.compare', 'main.calculator'] %}active{% endif %}"
+             href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            AI &amp; Tools
+          </a>
+          <ul class="dropdown-menu shadow-sm border">
+            <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}"><i class="bi bi-cpu me-2 text-primary"></i>AI Prediction Dashboard</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('dashboard.history') }}"><i class="bi bi-graph-up me-2 text-primary"></i>Historical Price Analysis</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('products.compare') }}"><i class="bi bi-columns-gap me-2 text-primary"></i>Product Comparison</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('main.calendar') }}"><i class="bi bi-calendar-event me-2 text-primary"></i>Price Drop Calendar</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('main.calculator') }}"><i class="bi bi-calculator me-2 text-primary"></i>Savings Calculator</a></li>
+          </ul>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'alerts.index' %}active{% endif %}"
+             href="{{ url_for('alerts.index') }}">Price Alerts</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.about' %}active{% endif %}"
+             href="{{ url_for('main.about') }}">About Project</a>
+        </li>
+      </ul>
+
+      <form class="d-flex pw-search-group me-lg-3" role="search" action="{{ url_for('products.catalogue') }}" method="get">
+        <label for="navbarSearchInput" class="visually-hidden">Search products</label>
+        <input id="navbarSearchInput" class="form-control" type="search" name="q"
+               placeholder="Search products in ₹..." value="{{ request.args.get('q', '') }}">
+        <button class="btn btn-pw-primary" type="submit" aria-label="Search">
+          <i class="bi bi-search"></i>
+        </button>
+      </form>
+
+      <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0">
+        <a href="{{ url_for('wishlist.index') }}" class="btn btn-pw-outline btn-sm position-relative" aria-label="Wishlist">
+          <i class="bi bi-heart me-1"></i>Wishlist
+          <span class="badge rounded-pill bg-primary ms-1">{{ wishlist_count }}</span>
+        </a>
+
+        <div class="dropdown">
+          <button class="btn btn-pw-outline btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-person-circle me-1"></i>Account
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-sm border">
+            <li><a class="dropdown-item" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right me-2"></i>Login</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('auth.register') }}"><i class="bi bi-person-plus me-2"></i>Register</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{{ url_for('auth.profile') }}"><i class="bi bi-gear me-2"></i>User Profile</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
