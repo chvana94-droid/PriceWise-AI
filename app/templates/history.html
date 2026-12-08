@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Historical Price Analysis — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1">Historical Price Analysis</h1>
+    <p class="text-muted mb-0">Inspect 730 days of historical price movement, volatility, and seasonal monthly trends in ₹</p>
+  </div>
+  {% if history_data %}
+    <span id="historySourceBadge" class="pw-badge badge-synthetic">
+      <i class="bi bi-database"></i> {{ history_data.data_source_label }}
+    </span>
+  {% endif %}
+</div>
+
+{% if selected_product and history_data %}
+  <!-- Product Picker & Range Controls -->
+  <div class="pw-card p-3 p-lg-4 mb-4">
+    <form action="{{ url_for('dashboard.history') }}" method="get" class="row g-3 align-items-end">
+      <div class="col-md-7">
+        <label for="historyProductSelect" class="form-label small fw-semibold">Select Product</label>
+        <select id="historyProductSelect" name="product_id" class="form-select" onchange="this.form.submit()">
+          {% for p in products %}
+            <option value="{{ p.id }}" {% if p.id == selected_product.id %}selected{% endif %}>
+              {{ p.name }} ({{ p.category }} — {{ p.current_price | inr }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-5 text-md-end">
+        <a href="{{ url_for('products.detail', product_id=selected_product.id) }}" class="btn btn-pw-outline btn-sm">
+          <i class="bi bi-box-arrow-up-right me-1"></i> Open Product Details
+        </a>
+      </div>
+      <input type="hidden" name="range" value="{{ selected_range }}">
+    </form>
+  </div>
+
+  <!-- Main Historical Price Chart -->
+  <div id="historyChartWidget" class="pw-card p-4 mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 fw-bold mb-0">{{ selected_product.name }}</h2>
+        <div class="small text-muted">Solid blue line = historical INR prices &bull; Dashed lines = range min/avg/max</div>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-1" role="group" aria-label="Chart time ranges">
+        <span id="historyChartSpinner" class="spinner-border spinner-border-sm text-primary me-2 d-none" role="status" aria-hidden="true"></span>
+        {% for r in ['7D', '30D', '90D', '6M', '1Y', 'ALL'] %}
+          <button type="button" class="btn btn-sm {% if r == selected_range %}btn-pw-primary{% else %}btn-pw-outline{% endif %}" data-range="{{ r }}">
+            {{ r }}
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div style="height: 340px; position: relative;">
+      <canvas id="historyMainChart"></canvas>
+    </div>
+
+    <div class="row g-2 text-center mt-3">
+      <div class="col-4">
+        <div class="p-2 rounded-3" style="background-color: var(--pw-bg);">
+          <div class="small text-muted">Selected Range Min</div>
+          <div id="rangeMinVal" class="fw-bold text-success">{{ history_data.stats.min_price | inr }}</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="p-2 rounded-3" style="background-color: var(--pw-bg);">
+          <div class="small text-muted">Selected Range Avg</div>
+          <div id="rangeAvgVal" class="fw-bold text-dark">{{ history_data.stats.avg_price | inr }}</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="p-2 rounded-3" style="background-color: var(--pw-bg);">
+          <div class="small text-muted">Selected Range Max</div>
+          <div id="rangeMaxVal" class="fw-bold text-danger">{{ history_data.stats.max_price | inr }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Table & Seasonal Monthly Chart -->
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="pw-card p-4 h-100">
+        <h2 class="h5 fw-bold mb-3">Summary Statistics ({{ selected_range }})</h2>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <tbody>
+              <tr><th class="text-muted fw-normal">Current Price</th><td class="text-end fw-bold">{{ history_data.stats.current_price | inr }}</td></tr>
+              <tr><th class="text-muted fw-normal">Previous Day Price</th><td class="text-end">{{ history_data.stats.previous_price | inr }}</td></tr>
+              <tr><th class="text-muted fw-normal">Daily Change</th><td class="text-end">{{ history_data.stats.daily_change_pct }}%</td></tr>
+              <tr><th class="text-muted fw-normal">Period Change ({{ selected_range }})</th><td class="text-end">{{ history_data.stats.period_change_pct }}%</td></tr>
+              <tr><th class="text-muted fw-normal">All-Time Historical Min</th><td class="text-end text-success fw-semibold">{{ selected_product.min_price | inr }}</td></tr>
+              <tr><th class="text-muted fw-normal">All-Time Historical Avg</th><td class="text-end fw-semibold">{{ selected_product.avg_price | inr }}</td></tr>
+              <tr><th class="text-muted fw-normal">All-Time Historical Max</th><td class="text-end text-danger fw-semibold">{{ selected_product.max_price | inr }}</td></tr>
+              <tr><th class="text-muted fw-normal">Price Volatility (Std Dev)</th><td class="text-end">{{ history_data.stats.volatility_inr | inr }} ({{ history_data.stats.volatility_pct }}%)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="pw-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h5 fw-bold mb-0">Seasonal Monthly Average (₹)</h2>
+          <span class="pw-badge badge-synthetic">{{ history_data.data_source_label }}</span>
+        </div>
+        <p class="small text-muted mb-3">Average monthly INR prices across the past 12 months showing festive sale dips.</p>
+        <div style="height: 270px; position: relative;">
+          <canvas id="seasonalMonthlyChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="pw-card p-5 text-center">
+    <h2 class="h5 fw-bold mb-2">No historical price data loaded yet</h2>
+    <p class="text-muted mb-0">Run <code>python scripts/seed_products.py</code> to load synthetic demo records.</p>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts_extra %}
+  {% if selected_product %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        if (window.PriceWiseCharts) {
+          window.PriceWiseCharts.initHistoricalWidget({
+            containerId: "historyChartWidget",
+            canvasId: "historyMainChart",
+            seasonalCanvasId: "seasonalMonthlyChart",
+            spinnerId: "historyChartSpinner",
+            sourceBadgeId: "historySourceBadge",
+            productId: {{ selected_product.id }},
+            initialRange: "{{ selected_range }}"
+          });
+        }
+      });
+    </script>
+  {% endif %}
+{% endblock %}

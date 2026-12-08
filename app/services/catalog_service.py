@@ -1,11 +1,14 @@
-"""Catalogue query, filtering, sorting, and pagination helpers.
+"""Catalogue query, PriceHistory aggregation, filtering, sorting, and history analytics."""
 
-In Stage 2, this service reads the 18-product metadata list from scripts/seed_products.py.
-In Stage 3, it will read from SQLite Product and PriceHistory models seamlessly.
-"""
-
+from collections import defaultdict
+from datetime import timedelta
 import math
-from scripts.seed_products import get_stage2_catalogue
+import statistics
+
+from sqlalchemy import func
+
+from app.extensions import db
+from app.models import PriceHistory, Product
 
 
 SORT_OPTIONS = [
@@ -15,6 +18,26 @@ SORT_OPTIONS = [
     ("discount_desc", "Highest Discount (%)"),
     ("rating_desc", "Highest Rating (Sample)"),
 ]
+
+RANGE_DAYS_MAP = {
+    "7D": 7,
+    "30D": 30,
+    "90D": 90,
+    "6M": 180,
+    "1Y": 365,
+    "ALL": None,
+}
+
+DATA_SOURCE_LABELS = {
+    "synthetic": "Synthetic Demo Data",
+    "actual_import": "Actual Historical Data",
+    "simulated_update": "Simulated Update (Demo)",
+}
+
+
+def data_source_badge_label(source_code: str) -> str:
+    """Return user-facing data-honesty label for a PriceHistory.data_source tag."""
+    return DATA_SOURCE_LABELS.get(source_code, "Synthetic Demo Data")
 
 
 def _parse_non_negative_float(raw_value):
@@ -30,11 +53,105 @@ def _parse_non_negative_float(raw_value):
     return parsed, None
 
 
+def _compute_product_metrics(product: Product, stats_row, latest_row: PriceHistory | None, prev_row: PriceHistory | None) -> dict:
+    """Build a product display dictionary with pricing derived strictly from PriceHistory."""
+    if latest_row is None or stats_row is None:
+        current_price = 0.0
+        previous_price = 0.0
+        discount_pct = 0
+        min_price = 0.0
+        max_price = 0.0
+        avg_price = 0.0
+        data_source = "synthetic"
+        latest_date = None
+        latest_seller = "PriceWise Demo Store A"
+    else:
+        current_price = float(latest_row.price_inr)
+        previous_price = float(prev_row.price_inr) if prev_row else current_price
+        discount_pct = int(round(latest_row.discount_pct))
+        min_price = float(stats_row.min_price)
+        max_price = float(stats_row.max_price)
+        avg_price = round(float(stats_row.avg_price), 2)
+        data_source = latest_row.data_source
+        latest_date = latest_row.date.isoformat()
+        latest_seller = latest_row.seller
+
+    change_pct = (
+        round(((current_price - previous_price) / previous_price) * 100.0, 1)
+        if previous_price > 0
+        else 0.0
+    )
+
+    return {
+        "id": product.id,
+        "sku": product.sku,
+        "name": product.name,
+        "brand": product.brand,
+        "category": product.category,
+        "image_path": product.image_path,
+        "description": product.description,
+        "rating_sample": product.rating_sample,
+        "popularity_sample": product.popularity_sample,
+        "current_price": current_price,
+        "previous_price": previous_price,
+        "discount_pct": discount_pct,
+        "change_pct": change_pct,
+        "min_price": min_price,
+        "max_price": max_price,
+        "avg_price": avg_price,
+        "latest_date": latest_date,
+        "latest_seller": latest_seller,
+        "data_source": data_source,
+        "data_source_label": data_source_badge_label(data_source),
+    }
+
+
+def get_all_products_with_metrics() -> list[dict]:
+    """Load all active products and compute min/max/avg/current/previous from PriceHistory."""
+    products = Product.query.filter_by(is_active=True).order_by(Product.id.asc()).all()
+    if not products:
+        return []
+
+    agg_rows = (
+        db.session.query(
+            PriceHistory.product_id,
+            func.min(PriceHistory.price_inr).label("min_price"),
+            func.max(PriceHistory.price_inr).label("max_price"),
+            func.avg(PriceHistory.price_inr).label("avg_price"),
+        )
+        .group_by(PriceHistory.product_id)
+        .all()
+    )
+    stats_by_pid = {row.product_id: row for row in agg_rows}
+
+    # Fetch latest 2 rows per product for current and previous prices cleanly.
+    all_recent = (
+        PriceHistory.query.order_by(PriceHistory.product_id.asc(), PriceHistory.date.desc())
+        .all()
+    )
+    recent_by_pid = defaultdict(list)
+    for row in all_recent:
+        if len(recent_by_pid[row.product_id]) < 2:
+            recent_by_pid[row.product_id].append(row)
+
+    results = []
+    for product in products:
+        rec = recent_by_pid.get(product.id, [])
+        latest_row = rec[0] if len(rec) >= 1 else None
+        prev_row = rec[1] if len(rec) >= 2 else None
+        results.append(
+            _compute_product_metrics(
+                product, stats_by_pid.get(product.id), latest_row, prev_row
+            )
+        )
+    return results
+
+
 def get_filter_options():
-    """Return sorted unique categories and brands across the catalogue."""
-    items = get_stage2_catalogue()
-    categories = sorted({item["category"] for item in items})
-    brands = sorted({item["brand"] for item in items})
+    """Return sorted unique categories and brands from the Product table."""
+    rows = db.session.query(Product.category, Product.brand).filter_by(is_active=True).all()
+    categories = sorted({r.category for r in rows})
+    brands = sorted({r.brand for r in rows})
     return categories, brands
 
 
@@ -48,8 +165,8 @@ def filter_and_sort_products(
     page=1,
     per_page=9,
 ):
-    """Filter, sort, and paginate catalogue items server-side."""
-    items = get_stage2_catalogue()
+    """Filter, sort, and paginate database catalogue items server-side."""
+    items = get_all_products_with_metrics()
 
     query_text = (q or "").strip().lower()
     cat_filter = (category or "").strip()
@@ -63,7 +180,6 @@ def filter_and_sort_products(
     if not validation_error and min_val is not None and max_val is not None and min_val > max_val:
         validation_error = "Minimum price cannot exceed maximum price."
 
-    # Apply filters only if price bounds are valid (or skip invalid bound safely)
     filtered = []
     for item in items:
         if query_text:
@@ -83,7 +199,6 @@ def filter_and_sort_products(
                 continue
         filtered.append(item)
 
-    # Sort deterministically
     if sort_key == "price_asc":
         filtered.sort(key=lambda x: (x["current_price"], x["id"]))
     elif sort_key == "price_desc":
@@ -106,10 +221,9 @@ def filter_and_sort_products(
 
     start_idx = (current_page - 1) * per_page
     end_idx = min(start_idx + per_page, total)
-    page_items = filtered[start_idx:end_idx]
 
     return {
-        "items": page_items,
+        "items": filtered[start_idx:end_idx],
         "total": total,
         "page": current_page,
         "per_page": per_page,
@@ -121,18 +235,133 @@ def filter_and_sort_products(
     }
 
 
-def get_product_by_id(product_id):
-    """Look up one product by integer ID; return None if missing."""
-    for item in get_stage2_catalogue():
-        if item["id"] == product_id:
-            return item
-    return None
+def get_product_by_id(product_id: int) -> dict | None:
+    """Look up a single product and compute its PriceHistory metrics."""
+    product = db.session.get(Product, product_id)
+    if product is None or not product.is_active:
+        return None
+
+    stats_row = (
+        db.session.query(
+            func.min(PriceHistory.price_inr).label("min_price"),
+            func.max(PriceHistory.price_inr).label("max_price"),
+            func.avg(PriceHistory.price_inr).label("avg_price"),
+        )
+        .filter(PriceHistory.product_id == product_id)
+        .first()
+    )
+    recent = (
+        PriceHistory.query.filter_by(product_id=product_id)
+        .order_by(PriceHistory.date.desc())
+        .limit(2)
+        .all()
+    )
+    latest_row = recent[0] if len(recent) >= 1 else None
+    prev_row = recent[1] if len(recent) >= 2 else None
+    return _compute_product_metrics(product, stats_row, latest_row, prev_row)
 
 
-def get_related_products(product, limit=4):
+def get_related_products(product: dict, limit: int = 3) -> list[dict]:
     """Return related products from the same category first, then closest in price."""
-    all_items = [item for item in get_stage2_catalogue() if item["id"] != product["id"]]
+    all_items = [item for item in get_all_products_with_metrics() if item["id"] != product["id"]]
     same_cat = [item for item in all_items if item["category"] == product["category"]]
     others = [item for item in all_items if item["category"] != product["category"]]
     others.sort(key=lambda item: abs(item["current_price"] - product["current_price"]))
     return (same_cat + others)[:limit]
+
+
+def get_product_history_series(product_id: int, range_key: str = "90D") -> tuple[dict | None, str | None]:
+    """Return historical series, range stats, and monthly seasonal averages for charts."""
+    product = db.session.get(Product, product_id)
+    if product is None or not product.is_active:
+        return None, "Product not found."
+
+    normalized_range = (range_key or "90D").strip().upper()
+    if normalized_range not in RANGE_DAYS_MAP:
+        return None, "Invalid range parameter. Use 7D, 30D, 90D, 6M, 1Y, or ALL."
+
+    all_rows = (
+        PriceHistory.query.filter_by(product_id=product_id)
+        .order_by(PriceHistory.date.asc())
+        .all()
+    )
+    if not all_rows:
+        return {
+            "product_id": product_id,
+            "product_name": product.name,
+            "range": normalized_range,
+            "dates": [],
+            "prices": [],
+            "discounts": [],
+            "sellers": [],
+            "data_sources": [],
+            "data_source_label": "Synthetic Demo Data",
+            "stats": {},
+            "monthly_avg": [],
+        }, None
+
+    days_limit = RANGE_DAYS_MAP[normalized_range]
+    if days_limit is not None:
+        cutoff = all_rows[-1].date - timedelta(days=days_limit - 1)
+        rows = [r for r in all_rows if r.date >= cutoff]
+    else:
+        rows = all_rows
+
+    prices = [float(r.price_inr) for r in rows]
+    avg_p = sum(prices) / len(prices)
+    start_p = prices[0]
+    end_p = prices[-1]
+    prev_p = prices[-2] if len(prices) >= 2 else end_p
+    period_change_pct = round(((end_p - start_p) / start_p) * 100.0, 2) if start_p > 0 else 0.0
+    daily_change_pct = round(((end_p - prev_p) / prev_p) * 100.0, 2) if prev_p > 0 else 0.0
+    volatility_inr = round(statistics.pstdev(prices), 2) if len(prices) > 1 else 0.0
+    volatility_pct = round((volatility_inr / avg_p) * 100.0, 2) if avg_p > 0 else 0.0
+
+    # Seasonal monthly averages across all available history (last 12 months)
+    by_month = defaultdict(list)
+    for row in all_rows:
+        by_month[row.date.strftime("%Y-%m")].append(float(row.price_inr))
+    month_keys = sorted(by_month.keys())[-12:]
+    monthly_avg = [
+        {"month": mk, "avg_price": round(sum(by_month[mk]) / len(by_month[mk]), 2)}
+        for mk in month_keys
+    ]
+
+    latest_source = rows[-1].data_source
+    has_actual = any(r.data_source == "actual_import" for r in rows)
+    has_simulated = any(r.data_source == "simulated_update" for r in rows)
+    if latest_source == "simulated_update" or has_simulated:
+        source_label = "Simulated Update (Demo) + Synthetic" if any(r.data_source == "synthetic" for r in rows) else "Simulated Update (Demo)"
+    elif latest_source == "actual_import" and not any(r.data_source == "synthetic" for r in rows):
+        source_label = "Actual Historical Data"
+    elif has_actual:
+        source_label = "Mixed: Actual Import + Synthetic Demo Data"
+    else:
+        source_label = "Synthetic Demo Data"
+
+    return {
+        "product_id": product.id,
+        "product_name": product.name,
+        "sku": product.sku,
+        "range": normalized_range,
+        "dates": [r.date.isoformat() for r in rows],
+        "prices": prices,
+        "discounts": [float(r.discount_pct) for r in rows],
+        "sellers": [r.seller for r in rows],
+        "data_sources": [r.data_source for r in rows],
+        "data_source_label": source_label,
+        "stats": {
+            "count": len(rows),
+            "current_price": end_p,
+            "previous_price": prev_p,
+            "start_price": start_p,
+            "min_price": min(prices),
+            "max_price": max(prices),
+            "avg_price": round(avg_p, 2),
+            "period_change_pct": period_change_pct,
+            "daily_change_pct": daily_change_pct,
+            "volatility_inr": volatility_inr,
+            "volatility_pct": volatility_pct,
+        },
+        "monthly_avg": monthly_avg,
+    }, None

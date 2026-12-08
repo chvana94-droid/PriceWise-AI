@@ -4,10 +4,21 @@ import os
 from datetime import datetime
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 
 from app.config import CONFIG_MAP, INSTANCE_DIR
 from app.extensions import csrf, db, login_manager
 from app.utils import format_inr
+
+
+@event.listens_for(Engine, "connect")
+def _enable_sqlite_foreign_keys(dbapi_connection, connection_record):
+    """Ensure SQLite enforces ON DELETE CASCADE and foreign-key constraints."""
+    if dbapi_connection.__class__.__module__.startswith("sqlite3"):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 
 def create_app(config_name=None):
@@ -29,10 +40,17 @@ def create_app(config_name=None):
     login_manager.login_message = "Please log in to access your wishlist and price alerts."
     login_manager.login_message_category = "info"
 
+    # Import ORM models so SQLAlchemy metadata registers all tables
+    from app import models as _models  # noqa: F401
+    from app.models.user import User
+
     @login_manager.user_loader
     def load_user(user_id):
-        """Return user for Flask-Login session (full User model added in Stage 3/7)."""
-        return None
+        """Load the logged-in user by primary key for Flask-Login."""
+        try:
+            return db.session.get(User, int(user_id))
+        except (TypeError, ValueError):
+            return None
 
     # Register Jinja template filter for Indian Rupee formatting
     app.jinja_env.filters["inr"] = format_inr

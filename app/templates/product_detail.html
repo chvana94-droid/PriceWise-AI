@@ -78,7 +78,7 @@
           </div>
         </div>
         <div class="small text-muted mt-2">
-          Note: Stage 2 uses temporary demo seed values. Live metrics computed from 730-day PriceHistory arrive in Stage 3.
+          Computed live from SQLite <code>PriceHistory</code> ({{ product.data_source_label }}{% if product.latest_date %}, latest: {{ product.latest_date }}{% endif %}). Seller: {{ product.latest_seller }}.
         </div>
       </div>
 
@@ -86,10 +86,13 @@
       <div class="row g-3">
         <div class="col-md-6">
           <div class="p-3 rounded-3 border h-100">
-            <div class="fw-bold small mb-1"><i class="bi bi-graph-up text-primary me-1"></i> Interactive Price Chart</div>
-            <p class="small text-muted mb-0">
-              7D / 30D / 90D / 6M / 1Y Chart.js price history arrives in Stage 3.
+            <div class="fw-bold small mb-1"><i class="bi bi-graph-up text-primary me-1"></i> Full History Analysis</div>
+            <p class="small text-muted mb-2">
+              Explore seasonal monthly averages and volatility in detail.
             </p>
+            <a href="{{ url_for('dashboard.history', product_id=product.id) }}" class="btn btn-pw-outline btn-sm">
+              Open Price History
+            </a>
           </div>
         </div>
         <div class="col-md-6">
@@ -105,6 +108,30 @@
   </div>
 </div>
 
+<!-- Interactive Historical Price Chart -->
+<section id="detailHistoryWidget" class="pw-card p-4 mb-5">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <h2 class="h5 fw-bold mb-0">Historical Price Trend (₹)</h2>
+        <span id="detailSourceBadge" class="pw-badge badge-synthetic">{{ product.data_source_label }}</span>
+      </div>
+      <div class="small text-muted">Solid blue line shows historical prices; dashed lines mark range min, average, and max.</div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-1" role="group" aria-label="Historical chart range">
+      <span id="detailChartSpinner" class="spinner-border spinner-border-sm text-primary me-2 d-none" role="status" aria-hidden="true"></span>
+      {% for r in ['7D', '30D', '90D', '6M', '1Y'] %}
+        <button type="button" class="btn btn-sm {% if r == '90D' %}btn-pw-primary{% else %}btn-pw-outline{% endif %}" data-range="{{ r }}">
+          {{ r }}
+        </button>
+      {% endfor %}
+    </div>
+  </div>
+  <div style="height: 320px; position: relative;">
+    <canvas id="detailHistoryChart"></canvas>
+  </div>
+</section>
+
 <!-- Related Products -->
 <section>
   <div class="d-flex justify-content-between align-items-center mb-3">
@@ -119,4 +146,23 @@
     {% endfor %}
   </div>
 </section>
+{% endblock %}
+
+{% block scripts_extra %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      if (window.PriceWiseCharts) {
+        window.PriceWiseCharts.initHistoricalWidget({
+          containerId: "detailHistoryWidget",
+          canvasId: "detailHistoryChart",
+          spinnerId: "detailChartSpinner",
+          sourceBadgeId: "detailSourceBadge",
+          productId: {{ product.id }},
+          initialRange: "90D"
+        });
+      }
+    });
+  </script>
 {% endblock %}

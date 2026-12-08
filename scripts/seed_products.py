@@ -1,11 +1,15 @@
-"""Catalogue definition and seeder for PriceWise AI (18 demo products across 15 categories).
+"""Catalogue definition and database seeder for PriceWise AI (18 demo products).
 
-In Stage 2, these records supply product metadata and clearly marked temporary seed prices.
-In Stage 3, running `python scripts/seed_products.py` will populate the SQLite Product table,
-and all live price metrics will be computed directly from PriceHistory.
+Running `python scripts/seed_products.py` initializes tables if missing, seeds the
+18 Product rows, and loads 730 days of synthetic PriceHistory per product (13,140 rows).
 """
 
 from pathlib import Path
+import sys
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 
 # 18 realistic Indian e-commerce demo products across all 15 required categories.
@@ -388,9 +392,58 @@ def get_stage2_catalogue():
     return [build_stage2_product_view(item) for item in CATALOGUE_PRODUCTS]
 
 
+def seed_database(include_price_history=True):
+    """Seed all 18 products (and optionally 730-day PriceHistory) into SQLite."""
+    from app import create_app
+    from app.extensions import db
+    from app.models import PriceHistory, Product
+    from app.price_sources.synthetic import SyntheticPriceSource
+
+    app = create_app()
+    with app.app_context():
+        db.create_all()
+        products_added = 0
+        for item in CATALOGUE_PRODUCTS:
+            existing = db.session.get(Product, item["id"])
+            if existing is None:
+                db.session.add(
+                    Product(
+                        id=item["id"],
+                        sku=item["sku"],
+                        name=item["name"],
+                        brand=item["brand"],
+                        category=item["category"],
+                        image_path=item["image_path"],
+                        description=item["description"],
+                        rating_sample=item["rating_sample"],
+                        popularity_sample=item["popularity_sample"],
+                        is_active=True,
+                    )
+                )
+                products_added += 1
+        db.session.commit()
+
+        history_added = 0
+        if include_price_history:
+            existing_count = PriceHistory.query.count()
+            if existing_count == 0:
+                records = SyntheticPriceSource().fetch_records()
+                db.session.bulk_insert_mappings(PriceHistory, records)
+                db.session.commit()
+                history_added = len(records)
+
+        return {
+            "products_added": products_added,
+            "total_products": Product.query.count(),
+            "history_added": history_added,
+            "total_history": PriceHistory.query.count(),
+        }
+
+
 if __name__ == "__main__":
-    base_dir = Path(__file__).resolve().parent.parent
-    print(f"Catalogue entries defined: {len(CATALOGUE_PRODUCTS)}")
-    categories = sorted({p["category"] for p in CATALOGUE_PRODUCTS})
-    print(f"Distinct categories ({len(categories)}): {', '.join(categories)}")
-    print(f"Project root: {base_dir.as_posix()}")
+    summary = seed_database(include_price_history=True)
+    print(
+        f"Seeded SQLite database: products={summary['total_products']} "
+        f"(+{summary['products_added']}), price_history={summary['total_history']} "
+        f"(+{summary['history_added']})"
+    )

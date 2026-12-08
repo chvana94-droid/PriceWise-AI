@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from app.services.catalog_service import get_product_by_id
+from app.utils import format_inr
 from scripts.seed_products import CATALOGUE_PRODUCTS
 
 
@@ -121,13 +123,17 @@ def test_api_products_filtering_and_all_sorts(client):
     assert "error" in bad_api.get_json()
 
 
-def test_product_detail_and_not_found(client):
-    """Product details page shows INR stats, sample badges, and related items; 404 when missing."""
+def test_product_detail_and_not_found(app, client):
+    """Product details page shows computed INR stats, sample badges, and related items; 404 when missing."""
+    with app.app_context():
+        computed_product = get_product_by_id(1)
+        expected_inr = format_inr(computed_product["current_price"])
+
     detail_resp = client.get("/products/1")
     assert detail_resp.status_code == 200
     html = detail_resp.get_data(as_text=True)
     assert "Samsung Galaxy S24 5G" in html
-    assert "₹64,999" in html
+    assert expected_inr in html
     assert "(Sample rating)" in html
     assert "Related Demo Products" in html
 
