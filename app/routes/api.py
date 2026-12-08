@@ -1,7 +1,10 @@
 """JSON API endpoints for products, historical prices, charts, and health checks."""
 
+import json
+from pathlib import Path
 from flask import Blueprint, jsonify, request
 
+from app.models import ModelPerformance
 from app.services.catalog_service import (
     filter_and_sort_products,
     get_product_by_id,
@@ -76,3 +79,43 @@ def get_product_history(product_id):
         return jsonify({"error": error_msg, "status": 400}), 400
     payload["currency"] = "INR"
     return jsonify(payload), 200
+
+
+@api_bp.route("/model-performance")
+def model_performance():
+    """Return ML model evaluation metrics (MAE, RMSE, MAPE) and feature importances."""
+    rows = (
+        ModelPerformance.query.order_by(
+            ModelPerformance.horizon_days.asc(), ModelPerformance.rmse.asc()
+        ).all()
+    )
+    meta_path = Path(__file__).resolve().parent.parent / "ml" / "saved_models" / "metadata.json"
+    metadata = {}
+    if meta_path.is_file():
+        metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+
+    return jsonify(
+        {
+            "currency": "INR",
+            "model_version": metadata.get("model_version", "v1.0"),
+            "trained_at": metadata.get("trained_at"),
+            "lstm_available": metadata.get("lstm_available", False),
+            "lstm_status": metadata.get("lstm_status", "Not available (TensorFlow not installed)"),
+            "feature_importances": metadata.get("feature_importances", {}),
+            "metrics": [
+                {
+                    "model_name": r.model_name,
+                    "horizon_days": r.horizon_days,
+                    "mae": r.mae,
+                    "rmse": r.rmse,
+                    "mape": r.mape,
+                    "train_rows": r.train_rows,
+                    "val_rows": r.val_rows,
+                    "test_rows": r.test_rows,
+                    "is_best": r.is_best,
+                    "model_version": r.model_version,
+                }
+                for r in rows
+            ],
+        }
+    ), 200

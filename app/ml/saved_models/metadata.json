@@ -1,0 +1,435 @@
+{
+  "model_version": "v1.0",
+  "trained_at": "2026-12-08T15:04:32.468746+00:00",
+  "horizons": [
+    7,
+    15,
+    30
+  ],
+  "feature_cols": [
+    "log_price_inr",
+    "change_1d_inr",
+    "change_1d_pct",
+    "change_7d_pct",
+    "change_30d_pct",
+    "lag_1_ratio",
+    "lag_2_ratio",
+    "lag_3_ratio",
+    "lag_7_ratio",
+    "lag_14_ratio",
+    "lag_30_ratio",
+    "roll_mean_7_ratio",
+    "roll_std_7_pct",
+    "roll_min_7_ratio",
+    "roll_max_7_ratio",
+    "roll_mean_14_ratio",
+    "roll_std_14_pct",
+    "roll_min_14_ratio",
+    "roll_max_14_ratio",
+    "roll_mean_30_ratio",
+    "roll_std_30_pct",
+    "roll_min_30_ratio",
+    "roll_max_30_ratio",
+    "price_to_hist_avg",
+    "price_to_hist_min",
+    "price_to_hist_max",
+    "discount_pct",
+    "discount_roll_7",
+    "demand_indicator",
+    "demand_roll_7",
+    "day_of_week",
+    "day_of_month",
+    "month",
+    "week_of_year",
+    "is_weekend",
+    "days_to_nearest_sale",
+    "is_festive_season",
+    "cat_beauty",
+    "cat_cameras",
+    "cat_gaming",
+    "cat_handbags",
+    "cat_headphones",
+    "cat_home_appliances",
+    "cat_laptops",
+    "cat_mens_clothing",
+    "cat_shoes_and_footwear",
+    "cat_smartphones",
+    "cat_smartwatches",
+    "cat_sports",
+    "cat_tablets",
+    "cat_televisions",
+    "cat_womens_dresses"
+  ],
+  "best_models": {
+    "7": {
+      "model_name": "Random Forest",
+      "model_file": "best_model_h7.joblib",
+      "params": {
+        "n_estimators": 140,
+        "max_depth": 12
+      },
+      "val_metrics": {
+        "mae": 429.26,
+        "rmse": 799.81,
+        "mape": 1.8
+      },
+      "test_metrics": {
+        "mae": 496.19,
+        "rmse": 963.75,
+        "mape": 2.21
+      }
+    },
+    "15": {
+      "model_name": "XGBoost",
+      "model_file": "best_model_h15.joblib",
+      "params": {
+        "n_estimators": 160,
+        "max_depth": 5,
+        "learning_rate": 0.07
+      },
+      "val_metrics": {
+        "mae": 610.02,
+        "rmse": 1079.9,
+        "mape": 2.45
+      },
+      "test_metrics": {
+        "mae": 786.17,
+        "rmse": 1449.65,
+        "mape": 3.02
+      }
+    },
+    "30": {
+      "model_name": "XGBoost",
+      "model_file": "best_model_h30.joblib",
+      "params": {
+        "n_estimators": 160,
+        "max_depth": 5,
+        "learning_rate": 0.07
+      },
+      "val_metrics": {
+        "mae": 782.12,
+        "rmse": 1388.09,
+        "mape": 3.01
+      },
+      "test_metrics": {
+        "mae": 1143.67,
+        "rmse": 2092.08,
+        "mape": 4.19
+      }
+    }
+  },
+  "residual_quantiles": {
+    "7": {
+      "q10": -0.029,
+      "q90": 0.0274
+    },
+    "15": {
+      "q10": -0.0392,
+      "q90": 0.0341
+    },
+    "30": {
+      "q10": -0.0512,
+      "q90": 0.0399
+    }
+  },
+  "feature_importances": {
+    "7": [
+      {
+        "feature": "days_to_nearest_sale",
+        "importance": 34.36
+      },
+      {
+        "feature": "lag_14_ratio",
+        "importance": 21.91
+      },
+      {
+        "feature": "roll_std_14_pct",
+        "importance": 10.15
+      },
+      {
+        "feature": "day_of_month",
+        "importance": 9.05
+      },
+      {
+        "feature": "roll_std_30_pct",
+        "importance": 3.67
+      },
+      {
+        "feature": "roll_std_7_pct",
+        "importance": 3.4
+      },
+      {
+        "feature": "price_to_hist_avg",
+        "importance": 2.44
+      },
+      {
+        "feature": "roll_mean_30_ratio",
+        "importance": 1.95
+      },
+      {
+        "feature": "week_of_year",
+        "importance": 1.52
+      },
+      {
+        "feature": "change_7d_pct",
+        "importance": 1.22
+      },
+      {
+        "feature": "lag_7_ratio",
+        "importance": 0.87
+      },
+      {
+        "feature": "price_to_hist_max",
+        "importance": 0.86
+      }
+    ],
+    "15": [
+      {
+        "feature": "roll_max_14_ratio",
+        "importance": 59.68
+      },
+      {
+        "feature": "price_to_hist_avg",
+        "importance": 6.8
+      },
+      {
+        "feature": "week_of_year",
+        "importance": 4.59
+      },
+      {
+        "feature": "days_to_nearest_sale",
+        "importance": 3.19
+      },
+      {
+        "feature": "roll_mean_14_ratio",
+        "importance": 3.14
+      },
+      {
+        "feature": "day_of_month",
+        "importance": 2.38
+      },
+      {
+        "feature": "roll_std_30_pct",
+        "importance": 1.39
+      },
+      {
+        "feature": "is_festive_season",
+        "importance": 1.39
+      },
+      {
+        "feature": "month",
+        "importance": 1.36
+      },
+      {
+        "feature": "day_of_week",
+        "importance": 0.89
+      },
+      {
+        "feature": "price_to_hist_min",
+        "importance": 0.83
+      },
+      {
+        "feature": "price_to_hist_max",
+        "importance": 0.77
+      }
+    ],
+    "30": [
+      {
+        "feature": "price_to_hist_avg",
+        "importance": 17.41
+      },
+      {
+        "feature": "week_of_year",
+        "importance": 7.45
+      },
+      {
+        "feature": "lag_14_ratio",
+        "importance": 6.74
+      },
+      {
+        "feature": "is_weekend",
+        "importance": 4.75
+      },
+      {
+        "feature": "demand_roll_7",
+        "importance": 4.11
+      },
+      {
+        "feature": "price_to_hist_max",
+        "importance": 3.93
+      },
+      {
+        "feature": "month",
+        "importance": 3.77
+      },
+      {
+        "feature": "days_to_nearest_sale",
+        "importance": 3.67
+      },
+      {
+        "feature": "lag_30_ratio",
+        "importance": 3.46
+      },
+      {
+        "feature": "day_of_month",
+        "importance": 2.79
+      },
+      {
+        "feature": "day_of_week",
+        "importance": 2.62
+      },
+      {
+        "feature": "lag_7_ratio",
+        "importance": 2.59
+      }
+    ]
+  },
+  "lstm_available": false,
+  "lstm_status": "Not available (TensorFlow not installed)",
+  "metrics_summary": [
+    {
+      "model_name": "Naive Baseline",
+      "horizon_days": 7,
+      "mae": 1638.93,
+      "rmse": 3236.02,
+      "mape": 7.08,
+      "train_rows": 8550,
+      "val_rows": 1818,
+      "test_rows": 1854,
+      "is_best": false,
+      "status": "Evaluated"
+    },
+    {
+      "model_name": "Linear Regression",
+      "horizon_days": 7,
+      "mae": 1145.27,
+      "rmse": 2146.82,
+      "mape": 5.19,
+      "train_rows": 8550,
+      "val_rows": 1818,
+      "test_rows": 1854,
+      "is_best": false,
+      "status": "Trained"
+    },
+    {
+      "model_name": "Random Forest",
+      "horizon_days": 7,
+      "mae": 496.19,
+      "rmse": 963.75,
+      "mape": 2.21,
+      "train_rows": 8550,
+      "val_rows": 1818,
+      "test_rows": 1854,
+      "is_best": true,
+      "status": "Trained"
+    },
+    {
+      "model_name": "XGBoost",
+      "horizon_days": 7,
+      "mae": 564.04,
+      "rmse": 1084.49,
+      "mape": 2.37,
+      "train_rows": 8550,
+      "val_rows": 1818,
+      "test_rows": 1854,
+      "is_best": false,
+      "status": "Trained"
+    },
+    {
+      "model_name": "Naive Baseline",
+      "horizon_days": 15,
+      "mae": 2134.0,
+      "rmse": 3917.63,
+      "mape": 9.11,
+      "train_rows": 8244,
+      "val_rows": 1764,
+      "test_rows": 1782,
+      "is_best": false,
+      "status": "Evaluated"
+    },
+    {
+      "model_name": "Linear Regression",
+      "horizon_days": 15,
+      "mae": 1189.81,
+      "rmse": 2209.22,
+      "mape": 5.05,
+      "train_rows": 8244,
+      "val_rows": 1764,
+      "test_rows": 1782,
+      "is_best": false,
+      "status": "Trained"
+    },
+    {
+      "model_name": "Random Forest",
+      "horizon_days": 15,
+      "mae": 679.15,
+      "rmse": 1285.65,
+      "mape": 2.76,
+      "train_rows": 8244,
+      "val_rows": 1764,
+      "test_rows": 1782,
+      "is_best": false,
+      "status": "Trained"
+    },
+    {
+      "model_name": "XGBoost",
+      "horizon_days": 15,
+      "mae": 786.17,
+      "rmse": 1449.65,
+      "mape": 3.02,
+      "train_rows": 8244,
+      "val_rows": 1764,
+      "test_rows": 1782,
+      "is_best": true,
+      "status": "Trained"
+    },
+    {
+      "model_name": "Naive Baseline",
+      "horizon_days": 30,
+      "mae": 2136.78,
+      "rmse": 3857.31,
+      "mape": 9.05,
+      "train_rows": 7686,
+      "val_rows": 1638,
+      "test_rows": 1656,
+      "is_best": false,
+      "status": "Evaluated"
+    },
+    {
+      "model_name": "Linear Regression",
+      "horizon_days": 30,
+      "mae": 1488.21,
+      "rmse": 2805.26,
+      "mape": 6.16,
+      "train_rows": 7686,
+      "val_rows": 1638,
+      "test_rows": 1656,
+      "is_best": false,
+      "status": "Trained"
+    },
+    {
+      "model_name": "Random Forest",
+      "horizon_days": 30,
+      "mae": 1204.17,
+      "rmse": 2277.72,
+      "mape": 4.44,
+      "train_rows": 7686,
+      "val_rows": 1638,
+      "test_rows": 1656,
+      "is_best": false,
+      "status": "Trained"
+    },
+    {
+      "model_name": "XGBoost",
+      "horizon_days": 30,
+      "mae": 1143.67,
+      "rmse": 2092.08,
+      "mape": 4.19,
+      "train_rows": 7686,
+      "val_rows": 1638,
+      "test_rows": 1656,
+      "is_best": true,
+      "status": "Trained"
+    }
+  ]
+}

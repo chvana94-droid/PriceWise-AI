@@ -1,7 +1,10 @@
 """AI Prediction Dashboard and Historical Price Analysis routes."""
 
+import json
+from pathlib import Path
 from flask import Blueprint, render_template, request
 
+from app.models import ModelPerformance
 from app.services.catalog_service import (
     get_all_products_with_metrics,
     get_product_by_id,
@@ -13,15 +16,26 @@ dashboard_bp = Blueprint("dashboard", __name__)
 
 @dashboard_bp.route("/dashboard")
 def index():
-    """AI Prediction Dashboard page (implemented in Stage 9)."""
+    """Render ML model evaluation & comparison view (expanded with full KPIs in Stage 9)."""
+    rows = (
+        ModelPerformance.query.order_by(
+            ModelPerformance.horizon_days.asc(), ModelPerformance.rmse.asc()
+        ).all()
+    )
+    meta_path = Path(__file__).resolve().parent.parent / "ml" / "saved_models" / "metadata.json"
+    metadata = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
+
+    best_rows = [r for r in rows if r.is_best]
+    lstm_status = metadata.get("lstm_status", "Not available (TensorFlow not installed)")
+    feature_importances = metadata.get("feature_importances", {}).get("15", [])
+
     return render_template(
-        "coming_soon.html",
-        page_title="AI Prediction Dashboard",
-        target_stage="Stage 9",
-        description=(
-            "Unified analytics view combining KPI summary cards, model comparison "
-            "metrics (MAE, RMSE, MAPE), top predicted drops, and recent alerts."
-        ),
+        "dashboard.html",
+        performance_rows=rows,
+        best_rows=best_rows,
+        metadata=metadata,
+        lstm_status=lstm_status,
+        feature_importances=feature_importances,
     )
 
 

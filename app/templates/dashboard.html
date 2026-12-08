@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}AI Model Comparison &amp; Dashboard — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1">ML Model Evaluation &amp; Comparison</h1>
+    <p class="text-muted mb-0">
+      Chronological untouched test-set performance across 7, 15, and 30-day horizons (errors in ₹ and %)
+    </p>
+  </div>
+  <span class="pw-badge badge-ml">
+    <i class="bi bi-cpu"></i> Stage 4 ML Pipeline &bull; Full KPI Dashboard in Stage 9
+  </span>
+</div>
+
+{% if performance_rows %}
+  <!-- Best Model Summary Cards -->
+  <div class="row g-3 mb-4">
+    {% for best in best_rows %}
+      <div class="col-md-4">
+        <div class="pw-card p-3 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="pw-badge badge-good">{{ best.horizon_days }}-Day Winner</span>
+            <span class="small text-muted">{{ best.model_version }}</span>
+          </div>
+          <div class="h5 fw-bold mb-1">{{ best.model_name }}</div>
+          <div class="small text-muted">
+            Test MAE: <strong>{{ best.mae | inr }}</strong> &bull;
+            RMSE: <strong>{{ best.rmse | inr }}</strong> &bull;
+            MAPE: <strong>{{ best.mape }}%</strong>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Comparison Table -->
+  <div class="pw-card p-4 mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 fw-bold mb-0">Model Comparison Table (Untouched Test Set)</h2>
+        <div class="small text-muted">
+          Split per product chronologically (70% Train / 15% Validation / 15% Test) with h-day horizon gaps to prevent data leakage.
+        </div>
+      </div>
+      <span class="pw-badge badge-synthetic">LSTM Status: {{ lstm_status }}</span>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Horizon</th>
+            <th>Model</th>
+            <th class="text-end">MAE (₹)</th>
+            <th class="text-end">RMSE (₹)</th>
+            <th class="text-end">MAPE (%)</th>
+            <th class="text-end">Train / Val / Test Rows</th>
+            <th class="text-center">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in performance_rows %}
+            <tr class="{% if row.is_best %}table-primary{% endif %}">
+              <td class="fw-semibold">{{ row.horizon_days }} Days</td>
+              <td class="fw-semibold">{{ row.model_name }}</td>
+              <td class="text-end">{{ row.mae | inr }}</td>
+              <td class="text-end">{{ row.rmse | inr }}</td>
+              <td class="text-end">{{ row.mape }}%</td>
+              <td class="text-end small text-muted">{{ row.train_rows }} / {{ row.val_rows }} / {{ row.test_rows }}</td>
+              <td class="text-center">
+                {% if row.is_best %}
+                  <span class="pw-badge badge-good"><i class="bi bi-trophy me-1"></i>Best Model</span>
+                {% elif row.model_name == 'Naive Baseline' %}
+                  <span class="pw-badge badge-synthetic">Baseline</span>
+                {% else %}
+                  <span class="pw-badge badge-ml">Evaluated</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          {% if not metadata.get('lstm_available', False) %}
+            <tr class="text-muted">
+              <td>7 / 15 / 30 Days</td>
+              <td>LSTM (Optional Deep Learning)</td>
+              <td class="text-end">—</td>
+              <td class="text-end">—</td>
+              <td class="text-end">—</td>
+              <td class="text-end small">—</td>
+              <td class="text-center"><span class="pw-badge badge-caution">Not available</span></td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Charts: Model MAPE Comparison + Feature Importance -->
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="pw-card p-4 h-100">
+        <h2 class="h5 fw-bold mb-1">Model MAPE (%) Comparison by Horizon</h2>
+        <p class="small text-muted mb-3">Lower MAPE means smaller percentage error relative to product price.</p>
+        <div style="height: 290px; position: relative;">
+          <canvas id="modelComparisonChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="pw-card p-4 h-100">
+        <h2 class="h5 fw-bold mb-1">Top Feature Importances (15-Day Model)</h2>
+        <p class="small text-muted mb-3">
+          Shows which past-only clues (rolling price ratios, lag ratios, sale distance, discount) drove predictions most.
+        </p>
+        <div style="height: 290px; position: relative;">
+          <canvas id="featureImportanceChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="pw-card p-5 text-center">
+    <h2 class="h5 fw-bold mb-2">No trained ML models recorded yet</h2>
+    <p class="text-muted mb-0">Run <code>python scripts/train_models.py</code> to train and evaluate models.</p>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts_extra %}
+  {% if performance_rows %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        fetch("/api/model-performance")
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (window.PriceWiseCharts) {
+              window.PriceWiseCharts.renderModelComparisonChart("modelComparisonChart", data.metrics || []);
+              var imp = (data.feature_importances && data.feature_importances["15"]) || [];
+              window.PriceWiseCharts.renderFeatureImportanceChart("featureImportanceChart", imp);
+            }
+          });
+      });
+    </script>
+  {% endif %}
+{% endblock %}

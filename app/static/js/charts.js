@@ -244,5 +244,107 @@
     initHistoricalWidget: initHistoricalWidget,
     renderHistoricalPriceChart: renderHistoricalPriceChart,
     renderSeasonalChart: renderSeasonalChart,
+    renderModelComparisonChart: renderModelComparisonChart,
+    renderFeatureImportanceChart: renderFeatureImportanceChart,
   };
+
+  function renderModelComparisonChart(canvasId, metricsRows) {
+    var canvas = document.getElementById(canvasId);
+    if (!canvas || typeof global.Chart === "undefined" || !metricsRows || !metricsRows.length) {
+      return;
+    }
+
+    var horizons = [7, 15, 30];
+    var modelNames = ["Naive Baseline", "Linear Regression", "Random Forest", "XGBoost"];
+    var colors = ["#94A3B8", "#3B82F6", "#10B981", "#7C3AED"];
+
+    var datasets = modelNames.map(function (name, idx) {
+      return {
+        label: name,
+        backgroundColor: colors[idx],
+        borderRadius: 6,
+        data: horizons.map(function (h) {
+          var found = metricsRows.find(function (r) {
+            return r.horizon_days === h && r.model_name === name;
+          });
+          return found ? found.mape : 0;
+        }),
+      };
+    });
+
+    new global.Chart(canvas.getContext("2d"), {
+      type: "bar",
+      data: {
+        labels: ["7-Day", "15-Day", "30-Day"],
+        datasets: datasets,
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                return ctx.dataset.label + ": " + ctx.parsed.y + "% MAPE";
+              },
+            },
+          },
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              callback: function (v) { return v + "%"; },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  function renderFeatureImportanceChart(canvasId, items) {
+    var canvas = document.getElementById(canvasId);
+    if (!canvas || typeof global.Chart === "undefined" || !items || !items.length) {
+      return;
+    }
+
+    var top = items.slice(0, 10).reverse();
+    new global.Chart(canvas.getContext("2d"), {
+      type: "bar",
+      data: {
+        labels: top.map(function (x) { return x.feature; }),
+        datasets: [
+          {
+            label: "Relative Importance (%)",
+            data: top.map(function (x) { return x.importance; }),
+            backgroundColor: "rgba(124, 58, 237, 0.78)",
+            borderColor: "#7C3AED",
+            borderWidth: 1,
+            borderRadius: 6,
+          },
+        ],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) { return ctx.parsed.x + "% importance"; },
+            },
+          },
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            ticks: {
+              callback: function (v) { return v + "%"; },
+            },
+          },
+        },
+      },
+    });
+  }
 })(window);
