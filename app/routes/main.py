@@ -2,14 +2,18 @@
 
 from flask import Blueprint, render_template
 
-from app.services.catalog_service import get_product_by_id
+from app.services.catalog_service import (
+    get_best_deals,
+    get_likely_cheaper_products,
+    get_product_by_id,
+)
 
 main_bp = Blueprint("main", __name__)
 
 
 @main_bp.route("/")
 def home():
-    """Render the PriceWise AI home page with live Stage 2 catalogue previews."""
+    """Render the PriceWise AI home page with live deals and recommendation previews."""
     preview_categories = [
         {"name": "Smartphones", "icon": "bi-phone", "count": "2 demo items"},
         {"name": "Laptops", "icon": "bi-laptop", "count": "2 demo items"},
@@ -21,14 +25,17 @@ def home():
         {"name": "Gaming", "icon": "bi-controller", "count": "1 demo item"},
     ]
 
-    # Feature 3 diverse products directly from the Stage 2 catalogue
-    featured_ids = [1, 3, 5]
-    preview_deals = [p for p in (get_product_by_id(pid) for pid in featured_ids) if p is not None]
+    best_deals = get_best_deals(limit=3)
+    likely_cheaper = get_likely_cheaper_products(limit=3)
+    preview_deals = best_deals if best_deals else [
+        p for p in (get_product_by_id(pid) for pid in (1, 3, 5)) if p is not None
+    ]
 
     return render_template(
         "home.html",
         preview_categories=preview_categories,
         preview_deals=preview_deals,
+        likely_cheaper=likely_cheaper,
     )
 
 

@@ -6,9 +6,9 @@
 
 > **Data Honesty Notice:** PriceWise AI uses synthetic demonstration price data generated for training and demonstration — not live marketplace prices. All prices are displayed in Indian Rupees (₹).
 
-## Current Build Status (Stage 5)
-- **Stage 1–4:** Project structure, Flask factory, `₹` formatting, 18-product catalogue + unique images, 8 SQLite ORM tables, 13,140-row synthetic dataset, CSV importer, Chart.js history views, leakage-safe ML training & evaluation (`best_model_h7/15/30.joblib`).
-- **Stage 5:** Inference & fallback engine (`app/ml/predict.py`), CLI forecast runner (`scripts/run_predictions.py`), `Prediction` SQLite storage, `/api/products/<id>/forecast`, catalogue prediction chips + **"Biggest Predicted Drop (%)"** sort, combined Historical (solid blue) + ML Forecast (dashed purple + shaded uncertainty band) chart, and Actual-vs-Predicted test evaluation charts.
+## Current Build Status (Stage 6)
+- **Stage 1–5:** Project structure, Flask factory, `₹` formatting, 18-product catalogue + unique images, 8 SQLite ORM tables, 13,140-row synthetic dataset, CSV importer, ML training/evaluation (`best_model_h7/15/30.joblib`), 7/15/30-day predictions, uncertainty bands, and interactive charts.
+- **Stage 6:** Transparent rule-based Smart Buying Recommendation engine (`app/services/recommendation.py`) producing `BUY NOW`, `WAIT FOR PRICE DROP`, `GOOD DEAL`, and `PRICE MAY INCREASE` labels with INR savings, confidence handling, `"Why this recommendation?"` breakdowns, and `get_best_deals` / `get_likely_cheaper_products` helpers.
 
 ## Dataset & Real CSV Import
 > Synthetic demonstration data generated for training and demo; not real marketplace prices.

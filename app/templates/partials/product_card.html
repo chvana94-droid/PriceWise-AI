@@ -30,6 +30,14 @@
     {% endif %}
   </div>
 
+  {% if item.recommendation %}
+    <div class="mb-2 d-flex flex-wrap gap-1 align-items-center">
+      <span class="pw-badge {{ item.recommendation.badge_class }}">
+        <i class="bi {{ item.recommendation.icon }}"></i> {{ item.recommendation.label }}
+      </span>
+    </div>
+  {% endif %}
+
   {% if item.has_predictions %}
     <div class="mb-2">
       <span class="pw-badge {{ item.forecast_badge_class }}">

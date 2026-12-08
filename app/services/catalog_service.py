@@ -14,6 +14,7 @@ from app.ml.predict import (
     predict_for_product,
 )
 from app.models import Prediction, PriceHistory, Product
+from app.services.recommendation import recommend_for_product_view
 
 
 SORT_OPTIONS = [
@@ -153,14 +154,28 @@ def _summarize_predictions(current_price: float, pred_rows: list) -> dict:
     }
 
 
+def _compute_trends_from_recent(recent_rows_desc: list[PriceHistory]) -> tuple[float, float]:
+    """Compute recent 7-day and 30-day % price trends from descending PriceHistory rows."""
+    if len(recent_rows_desc) < 2:
+        return 0.0, 0.0
+    curr = float(recent_rows_desc[0].price_inr)
+    ref_7 = float(recent_rows_desc[min(7, len(recent_rows_desc) - 1)].price_inr)
+    ref_30 = float(recent_rows_desc[min(30, len(recent_rows_desc) - 1)].price_inr)
+    t7 = round(((curr - ref_7) / ref_7) * 100.0, 1) if ref_7 > 0 else 0.0
+    t30 = round(((curr - ref_30) / ref_30) * 100.0, 1) if ref_30 > 0 else 0.0
+    return t7, t30
+
+
 def _compute_product_metrics(
     product: Product,
     stats_row,
     latest_row: PriceHistory | None,
     prev_row: PriceHistory | None,
     pred_rows: list | None = None,
+    trend_7d_pct: float = 0.0,
+    trend_30d_pct: float = 0.0,
 ) -> dict:
-    """Build a product display dictionary from PriceHistory and Prediction rows."""
+    """Build a product display dictionary from PriceHistory, Prediction, and Recommendation."""
     if latest_row is None or stats_row is None:
         current_price = 0.0
         previous_price = 0.0
@@ -190,7 +205,7 @@ def _compute_product_metrics(
 
     pred_summary = _summarize_predictions(current_price, pred_rows or [])
 
-    return {
+    product_view = {
         "id": product.id,
         "sku": product.sku,
         "name": product.name,
@@ -213,6 +228,10 @@ def _compute_product_metrics(
         "data_source_label": data_source_badge_label(data_source),
         **pred_summary,
     }
+    product_view["recommendation"] = recommend_for_product_view(
+        product_view, trend_7d_pct=trend_7d_pct, trend_30d_pct=trend_30d_pct
+    )
+    return product_view
 
 
 def get_all_products_with_metrics() -> list[dict]:
@@ -239,7 +258,7 @@ def get_all_products_with_metrics() -> list[dict]:
     )
     recent_by_pid = defaultdict(list)
     for row in all_recent:
-        if len(recent_by_pid[row.product_id]) < 2:
+        if len(recent_by_pid[row.product_id]) < 31:
             recent_by_pid[row.product_id].append(row)
 
     all_preds = Prediction.query.order_by(Prediction.product_id.asc(), Prediction.horizon_days.asc()).all()
@@ -252,6 +271,7 @@ def get_all_products_with_metrics() -> list[dict]:
         rec = recent_by_pid.get(product.id, [])
         latest_row = rec[0] if len(rec) >= 1 else None
         prev_row = rec[1] if len(rec) >= 2 else None
+        t7, t30 = _compute_trends_from_recent(rec)
         results.append(
             _compute_product_metrics(
                 product,
@@ -259,6 +279,8 @@ def get_all_products_with_metrics() -> list[dict]:
                 latest_row,
                 prev_row,
                 preds_by_pid.get(product.id, []),
+                trend_7d_pct=t7,
+                trend_30d_pct=t30,
             )
         )
     return results
@@ -372,11 +394,12 @@ def get_product_by_id(product_id: int) -> dict | None:
     recent = (
         PriceHistory.query.filter_by(product_id=product_id)
         .order_by(PriceHistory.date.desc())
-        .limit(2)
+        .limit(31)
         .all()
     )
     latest_row = recent[0] if len(recent) >= 1 else None
     prev_row = recent[1] if len(recent) >= 2 else None
+    t7, t30 = _compute_trends_from_recent(recent)
 
     pred_rows = (
         Prediction.query.filter_by(product_id=product_id)
@@ -392,7 +415,32 @@ def get_product_by_id(product_id: int) -> dict | None:
         )
         pred_rows = predict_for_product(product, all_hist)
 
-    return _compute_product_metrics(product, stats_row, latest_row, prev_row, pred_rows)
+    return _compute_product_metrics(
+        product, stats_row, latest_row, prev_row, pred_rows, trend_7d_pct=t7, trend_30d_pct=t30
+    )
+
+
+def get_best_deals(limit: int = 6) -> list[dict]:
+    """Return products recommended as GOOD DEAL (or lowest ratio vs historical avg)."""
+    items = get_all_products_with_metrics()
+    good_deals = [p for p in items if p["recommendation"]["label"] == "GOOD DEAL"]
+    if len(good_deals) < limit:
+        remaining = [p for p in items if p["recommendation"]["label"] != "GOOD DEAL"]
+        remaining.sort(key=lambda p: (-p["discount_pct"], p["current_price"] / max(1.0, p["avg_price"])))
+        good_deals.sort(key=lambda p: (-p["discount_pct"], p["current_price"] / max(1.0, p["avg_price"])))
+        return (good_deals + remaining)[:limit]
+    good_deals.sort(key=lambda p: (-p["discount_pct"], p["current_price"] / max(1.0, p["avg_price"])))
+    return good_deals[:limit]
+
+
+def get_likely_cheaper_products(limit: int = 6) -> list[dict]:
+    """Return products most likely to drop in price based on ML forecasts."""
+    items = get_all_products_with_metrics()
+    wait_items = [p for p in items if p["recommendation"]["label"] == "WAIT FOR PRICE DROP"]
+    others = [p for p in items if p["recommendation"]["label"] != "WAIT FOR PRICE DROP"]
+    wait_items.sort(key=lambda p: (-p["expected_drop_pct"], -p["expected_savings_inr"]))
+    others.sort(key=lambda p: (-p["expected_drop_pct"], -p["expected_savings_inr"]))
+    return (wait_items + others)[:limit]
 
 
 def get_related_products(product: dict, limit: int = 3) -> list[dict]:
@@ -565,5 +613,6 @@ def get_product_forecast_payload(product_id: int, test_horizon: int = 15) -> tup
             "horizon_days": test_horizon,
             **(test_eval or {"dates": [], "actual_inr": [], "predicted_inr": []}),
         },
+        "recommendation": product_view["recommendation"],
         "disclaimer": "ML Forecast — estimate, not guaranteed.",
     }, None
