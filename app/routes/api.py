@@ -8,6 +8,7 @@ from app.models import ModelPerformance
 from app.services.catalog_service import (
     filter_and_sort_products,
     get_product_by_id,
+    get_product_forecast_payload,
     get_product_history_series,
 )
 
@@ -78,6 +79,18 @@ def get_product_history(product_id):
     if error_msg:
         return jsonify({"error": error_msg, "status": 400}), 400
     payload["currency"] = "INR"
+    return jsonify(payload), 200
+
+
+@api_bp.route("/products/<int:product_id>/forecast")
+def get_product_forecast(product_id):
+    """Return 7/15/30-day ML forecasts, confidence bands, and test evaluation series."""
+    test_horizon = request.args.get("test_horizon", 15, type=int)
+    payload, error_msg = get_product_forecast_payload(product_id, test_horizon=test_horizon)
+    if error_msg == "Product not found.":
+        return jsonify({"error": error_msg, "status": 404}), 404
+    if error_msg:
+        return jsonify({"error": error_msg, "status": 400}), 400
     return jsonify(payload), 200
 
 

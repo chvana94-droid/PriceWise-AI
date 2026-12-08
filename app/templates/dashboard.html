@@ -121,6 +121,29 @@
       </div>
     </div>
   </div>
+
+  <!-- Actual vs Predicted on Test Period -->
+  {% if products %}
+    <div class="pw-card p-4 mt-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+        <div>
+          <h2 class="h5 fw-bold mb-0">Actual vs Predicted (Test Period Check)</h2>
+          <div class="small text-muted">Inspect test-set forecast alignment for any product (15-day horizon).</div>
+        </div>
+        <div style="min-width: 260px;">
+          <label for="dashTestProductSelect" class="visually-hidden">Select product</label>
+          <select id="dashTestProductSelect" class="form-select form-select-sm">
+            {% for p in products %}
+              <option value="{{ p.id }}">{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div style="height: 260px; position: relative;">
+        <canvas id="dashActualVsPredChart"></canvas>
+      </div>
+    </div>
+  {% endif %}
 {% else %}
   <div class="pw-card p-5 text-center">
     <h2 class="h5 fw-bold mb-2">No trained ML models recorded yet</h2>
@@ -144,6 +167,23 @@
               window.PriceWiseCharts.renderFeatureImportanceChart("featureImportanceChart", imp);
             }
           });
+
+        var selectEl = document.getElementById("dashTestProductSelect");
+        function loadTestEval(pid) {
+          fetch("/api/products/" + encodeURIComponent(pid) + "/forecast?test_horizon=15")
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              if (window.PriceWiseCharts && data && data.test_evaluation) {
+                window.PriceWiseCharts.renderActualVsPredictedChart("dashActualVsPredChart", data.test_evaluation);
+              }
+            });
+        }
+        if (selectEl) {
+          loadTestEval(selectEl.value);
+          selectEl.addEventListener("change", function () {
+            loadTestEval(selectEl.value);
+          });
+        }
       });
     </script>
   {% endif %}

@@ -1,4 +1,4 @@
-"""Catalogue query, PriceHistory aggregation, filtering, sorting, and history analytics."""
+"""Catalogue query, PriceHistory aggregation, ML forecast summaries, filtering, and sorting."""
 
 from collections import defaultdict
 from datetime import timedelta
@@ -8,11 +8,17 @@ import statistics
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import PriceHistory, Product
+from app.ml.predict import (
+    _confidence_from_bounds,
+    load_test_actual_vs_predicted,
+    predict_for_product,
+)
+from app.models import Prediction, PriceHistory, Product
 
 
 SORT_OPTIONS = [
     ("popularity", "Most Popular (Sample)"),
+    ("predicted_drop_desc", "Biggest Predicted Drop (%)"),
     ("price_asc", "Price: Low to High (₹)"),
     ("price_desc", "Price: High to Low (₹)"),
     ("discount_desc", "Highest Discount (%)"),
@@ -53,8 +59,108 @@ def _parse_non_negative_float(raw_value):
     return parsed, None
 
 
-def _compute_product_metrics(product: Product, stats_row, latest_row: PriceHistory | None, prev_row: PriceHistory | None) -> dict:
-    """Build a product display dictionary with pricing derived strictly from PriceHistory."""
+def _summarize_predictions(current_price: float, pred_rows: list) -> dict:
+    """Summarize 7/15/30-day predictions into card chips and expected savings."""
+    if not pred_rows or current_price <= 0:
+        return {
+            "has_predictions": False,
+            "forecasts": {},
+            "best_forecast_price": None,
+            "best_forecast_horizon": None,
+            "expected_drop_pct": 0.0,
+            "expected_savings_inr": 0.0,
+            "max_increase_pct": 0.0,
+            "confidence_level": "Low",
+            "is_fallback": True,
+            "forecast_label": "Forecast unavailable",
+            "forecast_chip_text": "No forecast yet",
+            "forecast_badge_class": "badge-synthetic",
+        }
+
+    by_horizon = {}
+    confidences = []
+    any_fallback = False
+
+    for row in pred_rows:
+        h = int(row.horizon_days if hasattr(row, "horizon_days") else row["horizon_days"])
+        pred_p = float(row.predicted_price_inr if hasattr(row, "predicted_price_inr") else row["predicted_price_inr"])
+        low_p = float(row.lower_bound_inr if hasattr(row, "lower_bound_inr") else row["lower_bound_inr"])
+        high_p = float(row.upper_bound_inr if hasattr(row, "upper_bound_inr") else row["upper_bound_inr"])
+        t_date = row.target_date if hasattr(row, "target_date") else row["target_date"]
+        m_name = row.model_name if hasattr(row, "model_name") else row["model_name"]
+        m_ver = row.model_version if hasattr(row, "model_version") else row["model_version"]
+
+        is_fb = m_ver == "fallback" or "fallback" in m_name.lower()
+        any_fallback = any_fallback or is_fb
+        conf = _confidence_from_bounds(pred_p, low_p, high_p, is_fallback=is_fb)
+        confidences.append(conf)
+
+        pct_vs_curr = round(((pred_p - current_price) / current_price) * 100.0, 1)
+        by_horizon[h] = {
+            "horizon_days": h,
+            "target_date": t_date.isoformat() if hasattr(t_date, "isoformat") else str(t_date),
+            "predicted_price_inr": round(pred_p, 2),
+            "lower_bound_inr": round(low_p, 2),
+            "upper_bound_inr": round(high_p, 2),
+            "pct_change_vs_current": pct_vs_curr,
+            "model_name": m_name,
+            "model_version": m_ver,
+            "confidence_level": conf,
+            "is_fallback": is_fb,
+        }
+
+    ordered_horizons = sorted(by_horizon.values(), key=lambda x: x["predicted_price_inr"])
+    best = ordered_horizons[0]
+    highest = max(by_horizon.values(), key=lambda x: x["predicted_price_inr"])
+
+    expected_drop_pct = round(((current_price - best["predicted_price_inr"]) / current_price) * 100.0, 1)
+    expected_savings_inr = round(max(0.0, current_price - best["predicted_price_inr"]), 2)
+    max_increase_pct = round(((highest["predicted_price_inr"] - current_price) / current_price) * 100.0, 1)
+
+    if "Low" in confidences:
+        overall_conf = "Low"
+    elif "Medium" in confidences:
+        overall_conf = "Medium"
+    else:
+        overall_conf = "High"
+
+    if expected_drop_pct >= 2.0:
+        forecast_label = "Possible Price Drop"
+        chip_text = f"↓ {expected_drop_pct:.1f}% est. drop ({best['horizon_days']}d)"
+        badge_cls = "badge-drop"
+    elif max_increase_pct >= 2.0:
+        forecast_label = "May Increase"
+        chip_text = f"↑ May rise ~{max_increase_pct:.1f}%"
+        badge_cls = "badge-up"
+    else:
+        forecast_label = "Stable"
+        chip_text = "→ Stable forecast"
+        badge_cls = "badge-caution"
+
+    return {
+        "has_predictions": True,
+        "forecasts": by_horizon,
+        "best_forecast_price": best["predicted_price_inr"],
+        "best_forecast_horizon": best["horizon_days"],
+        "expected_drop_pct": expected_drop_pct,
+        "expected_savings_inr": expected_savings_inr,
+        "max_increase_pct": max_increase_pct,
+        "confidence_level": overall_conf,
+        "is_fallback": any_fallback,
+        "forecast_label": forecast_label,
+        "forecast_chip_text": chip_text,
+        "forecast_badge_class": badge_cls,
+    }
+
+
+def _compute_product_metrics(
+    product: Product,
+    stats_row,
+    latest_row: PriceHistory | None,
+    prev_row: PriceHistory | None,
+    pred_rows: list | None = None,
+) -> dict:
+    """Build a product display dictionary from PriceHistory and Prediction rows."""
     if latest_row is None or stats_row is None:
         current_price = 0.0
         previous_price = 0.0
@@ -82,6 +188,8 @@ def _compute_product_metrics(product: Product, stats_row, latest_row: PriceHisto
         else 0.0
     )
 
+    pred_summary = _summarize_predictions(current_price, pred_rows or [])
+
     return {
         "id": product.id,
         "sku": product.sku,
@@ -103,11 +211,12 @@ def _compute_product_metrics(product: Product, stats_row, latest_row: PriceHisto
         "latest_seller": latest_seller,
         "data_source": data_source,
         "data_source_label": data_source_badge_label(data_source),
+        **pred_summary,
     }
 
 
 def get_all_products_with_metrics() -> list[dict]:
-    """Load all active products and compute min/max/avg/current/previous from PriceHistory."""
+    """Load all active products and compute PriceHistory + Prediction metrics."""
     products = Product.query.filter_by(is_active=True).order_by(Product.id.asc()).all()
     if not products:
         return []
@@ -124,7 +233,6 @@ def get_all_products_with_metrics() -> list[dict]:
     )
     stats_by_pid = {row.product_id: row for row in agg_rows}
 
-    # Fetch latest 2 rows per product for current and previous prices cleanly.
     all_recent = (
         PriceHistory.query.order_by(PriceHistory.product_id.asc(), PriceHistory.date.desc())
         .all()
@@ -134,6 +242,11 @@ def get_all_products_with_metrics() -> list[dict]:
         if len(recent_by_pid[row.product_id]) < 2:
             recent_by_pid[row.product_id].append(row)
 
+    all_preds = Prediction.query.order_by(Prediction.product_id.asc(), Prediction.horizon_days.asc()).all()
+    preds_by_pid = defaultdict(list)
+    for p in all_preds:
+        preds_by_pid[p.product_id].append(p)
+
     results = []
     for product in products:
         rec = recent_by_pid.get(product.id, [])
@@ -141,7 +254,11 @@ def get_all_products_with_metrics() -> list[dict]:
         prev_row = rec[1] if len(rec) >= 2 else None
         results.append(
             _compute_product_metrics(
-                product, stats_by_pid.get(product.id), latest_row, prev_row
+                product,
+                stats_by_pid.get(product.id),
+                latest_row,
+                prev_row,
+                preds_by_pid.get(product.id, []),
             )
         )
     return results
@@ -199,7 +316,9 @@ def filter_and_sort_products(
                 continue
         filtered.append(item)
 
-    if sort_key == "price_asc":
+    if sort_key == "predicted_drop_desc":
+        filtered.sort(key=lambda x: (-x["expected_drop_pct"], -x["popularity_sample"], x["id"]))
+    elif sort_key == "price_asc":
         filtered.sort(key=lambda x: (x["current_price"], x["id"]))
     elif sort_key == "price_desc":
         filtered.sort(key=lambda x: (-x["current_price"], x["id"]))
@@ -236,7 +355,7 @@ def filter_and_sort_products(
 
 
 def get_product_by_id(product_id: int) -> dict | None:
-    """Look up a single product and compute its PriceHistory metrics."""
+    """Look up a single product and compute PriceHistory + Prediction metrics."""
     product = db.session.get(Product, product_id)
     if product is None or not product.is_active:
         return None
@@ -258,7 +377,22 @@ def get_product_by_id(product_id: int) -> dict | None:
     )
     latest_row = recent[0] if len(recent) >= 1 else None
     prev_row = recent[1] if len(recent) >= 2 else None
-    return _compute_product_metrics(product, stats_row, latest_row, prev_row)
+
+    pred_rows = (
+        Prediction.query.filter_by(product_id=product_id)
+        .order_by(Prediction.horizon_days.asc())
+        .all()
+    )
+    # On-demand inference fallback if Prediction table has not been populated yet
+    if not pred_rows and latest_row is not None:
+        all_hist = (
+            PriceHistory.query.filter_by(product_id=product_id)
+            .order_by(PriceHistory.date.asc())
+            .all()
+        )
+        pred_rows = predict_for_product(product, all_hist)
+
+    return _compute_product_metrics(product, stats_row, latest_row, prev_row, pred_rows)
 
 
 def get_related_products(product: dict, limit: int = 3) -> list[dict]:
@@ -317,7 +451,6 @@ def get_product_history_series(product_id: int, range_key: str = "90D") -> tuple
     volatility_inr = round(statistics.pstdev(prices), 2) if len(prices) > 1 else 0.0
     volatility_pct = round((volatility_inr / avg_p) * 100.0, 2) if avg_p > 0 else 0.0
 
-    # Seasonal monthly averages across all available history (last 12 months)
     by_month = defaultdict(list)
     for row in all_rows:
         by_month[row.date.strftime("%Y-%m")].append(float(row.price_inr))
@@ -331,7 +464,11 @@ def get_product_history_series(product_id: int, range_key: str = "90D") -> tuple
     has_actual = any(r.data_source == "actual_import" for r in rows)
     has_simulated = any(r.data_source == "simulated_update" for r in rows)
     if latest_source == "simulated_update" or has_simulated:
-        source_label = "Simulated Update (Demo) + Synthetic" if any(r.data_source == "synthetic" for r in rows) else "Simulated Update (Demo)"
+        source_label = (
+            "Simulated Update (Demo) + Synthetic"
+            if any(r.data_source == "synthetic" for r in rows)
+            else "Simulated Update (Demo)"
+        )
     elif latest_source == "actual_import" and not any(r.data_source == "synthetic" for r in rows):
         source_label = "Actual Historical Data"
     elif has_actual:
@@ -364,4 +501,69 @@ def get_product_history_series(product_id: int, range_key: str = "90D") -> tuple
             "volatility_pct": volatility_pct,
         },
         "monthly_avg": monthly_avg,
+    }, None
+
+
+def get_product_forecast_payload(product_id: int, test_horizon: int = 15) -> tuple[dict | None, str | None]:
+    """Return 7/15/30-day ML forecast payload + untouched test Actual-vs-Predicted series."""
+    product_view = get_product_by_id(product_id)
+    if product_view is None:
+        return None, "Product not found."
+
+    if test_horizon not in (7, 15, 30):
+        return None, "Invalid test_horizon. Choose 7, 15, or 30."
+
+    forecasts_list = [
+        product_view["forecasts"][h]
+        for h in sorted(product_view["forecasts"].keys())
+    ]
+
+    # Build chart-ready future points anchored on the latest historical date & price
+    chart_dates = []
+    chart_predicted = []
+    chart_lower = []
+    chart_upper = []
+
+    if product_view["latest_date"] and forecasts_list:
+        chart_dates.append(product_view["latest_date"])
+        chart_predicted.append(product_view["current_price"])
+        chart_lower.append(product_view["current_price"])
+        chart_upper.append(product_view["current_price"])
+        for f in forecasts_list:
+            chart_dates.append(f["target_date"])
+            chart_predicted.append(f["predicted_price_inr"])
+            chart_lower.append(f["lower_bound_inr"])
+            chart_upper.append(f["upper_bound_inr"])
+
+    test_eval = load_test_actual_vs_predicted(product_id, horizon_days=test_horizon)
+
+    return {
+        "product_id": product_view["id"],
+        "product_name": product_view["name"],
+        "sku": product_view["sku"],
+        "currency": "INR",
+        "current_price": product_view["current_price"],
+        "latest_date": product_view["latest_date"],
+        "forecasts": forecasts_list,
+        "summary": {
+            "best_forecast_price": product_view["best_forecast_price"],
+            "best_forecast_horizon": product_view["best_forecast_horizon"],
+            "expected_drop_pct": product_view["expected_drop_pct"],
+            "expected_savings_inr": product_view["expected_savings_inr"],
+            "confidence_level": product_view["confidence_level"],
+            "is_fallback": product_view["is_fallback"],
+            "forecast_label": product_view["forecast_label"],
+            "forecast_chip_text": product_view["forecast_chip_text"],
+        },
+        "forecast_series": {
+            "dates": chart_dates,
+            "predicted": chart_predicted,
+            "lower": chart_lower,
+            "upper": chart_upper,
+        },
+        "test_evaluation": {
+            "horizon_days": test_horizon,
+            **(test_eval or {"dates": [], "actual_inr": [], "predicted_inr": []}),
+        },
+        "disclaimer": "ML Forecast — estimate, not guaranteed.",
     }, None

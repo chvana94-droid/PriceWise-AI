@@ -28,6 +28,7 @@ def index():
     best_rows = [r for r in rows if r.is_best]
     lstm_status = metadata.get("lstm_status", "Not available (TensorFlow not installed)")
     feature_importances = metadata.get("feature_importances", {}).get("15", [])
+    products = get_all_products_with_metrics()
 
     return render_template(
         "dashboard.html",
@@ -36,6 +37,7 @@ def index():
         metadata=metadata,
         lstm_status=lstm_status,
         feature_importances=feature_importances,
+        products=products,
     )
 
 

@@ -30,6 +30,15 @@
     {% endif %}
   </div>
 
+  {% if item.has_predictions %}
+    <div class="mb-2">
+      <span class="pw-badge {{ item.forecast_badge_class }}">
+        <i class="bi bi-cpu"></i> {{ item.forecast_chip_text }}
+      </span>
+      <div class="text-muted" style="font-size: 0.73rem;">ML Forecast — est., not guaranteed</div>
+    </div>
+  {% endif %}
+
   <div class="small text-muted mb-2 d-flex justify-content-between">
     <span><i class="bi bi-star-fill text-warning me-1"></i>{{ item.rating_sample }} <span class="opacity-75">(Sample rating)</span></span>
     <span>Pop: {{ item.popularity_sample }} <span class="opacity-75">(Sample)</span></span>

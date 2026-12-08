@@ -14,24 +14,24 @@
   </ol>
 </nav>
 
-<div class="row g-4 mb-5">
+<div class="row g-4 mb-4">
   <!-- Product Image -->
   <div class="col-lg-5">
-    <div class="pw-card p-3">
+    <div class="pw-card p-3 h-100 d-flex flex-column justify-content-between">
       <img
         src="{{ url_for('static', filename=product.image_path) }}"
         alt="{{ product.name }}"
         class="img-fluid rounded-3 w-100"
         onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/products/fallback.jpg') }}';"
       >
-      <div class="d-flex justify-content-between align-items-center mt-3 small text-muted">
+      <div class="d-flex justify-content-between align-items-center mt-3 small text-muted flex-wrap gap-2">
         <span class="pw-badge badge-synthetic">{{ product.data_source_label }}</span>
         <span>SKU: <strong>{{ product.sku }}</strong></span>
       </div>
     </div>
   </div>
 
-  <!-- Pricing & Decision Overview -->
+  <!-- Pricing & ML Forecast Card -->
   <div class="col-lg-7">
     <div class="pw-card p-4 h-100">
       <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
@@ -42,13 +42,13 @@
       <h1 class="h3 fw-bold mb-2">{{ product.name }}</h1>
       <p class="text-muted mb-3">{{ product.description }}</p>
 
-      <div class="d-flex align-items-center gap-3 small text-muted mb-3">
+      <div class="d-flex align-items-center gap-3 small text-muted mb-3 flex-wrap">
         <span><i class="bi bi-star-fill text-warning me-1"></i><strong>{{ product.rating_sample }}</strong> / 5 (Sample rating)</span>
         <span><i class="bi bi-fire text-danger me-1"></i>Popularity: <strong>{{ product.popularity_sample }}</strong>/100 (Sample data)</span>
       </div>
 
       <!-- INR Price Block -->
-      <div class="p-3 rounded-3 mb-4" style="background-color: var(--pw-bg); border: 1px solid var(--pw-border);">
+      <div class="p-3 rounded-3 mb-3" style="background-color: var(--pw-bg); border: 1px solid var(--pw-border);">
         <div class="d-flex flex-wrap align-items-baseline gap-3 mb-2">
           <span class="display-6 fw-bold text-dark">{{ product.current_price | inr }}</span>
           {% if product.previous_price > product.current_price %}
@@ -82,41 +82,79 @@
         </div>
       </div>
 
-      <!-- Upcoming Stage Modules Notice (no fake buttons) -->
-      <div class="row g-3">
-        <div class="col-md-6">
-          <div class="p-3 rounded-3 border h-100">
-            <div class="fw-bold small mb-1"><i class="bi bi-graph-up text-primary me-1"></i> Full History Analysis</div>
-            <p class="small text-muted mb-2">
-              Explore seasonal monthly averages and volatility in detail.
-            </p>
-            <a href="{{ url_for('dashboard.history', product_id=product.id) }}" class="btn btn-pw-outline btn-sm">
-              Open Price History
-            </a>
+      <!-- ML Forecast Card (7 / 15 / 30 Days) -->
+      {% if product.has_predictions %}
+        <div class="p-3 rounded-3 mb-3" style="background-color: var(--pw-accent-soft); border: 1px solid #DDD6FE;">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="fw-bold text-dark">
+              <i class="bi bi-cpu text-primary me-1"></i> ML Price Forecast (7 / 15 / 30 Days)
+            </div>
+            <div class="d-flex gap-1 flex-wrap">
+              <span class="pw-badge {{ product.forecast_badge_class }}">{{ product.forecast_label }}</span>
+              <span class="pw-badge badge-ml">Confidence: {{ product.confidence_level }}</span>
+              {% if product.is_fallback %}
+                <span class="pw-badge badge-caution">Fallback estimate</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="row g-2 text-center mb-2">
+            {% for h in [7, 15, 30] %}
+              {% set f = product.forecasts.get(h) %}
+              {% if f %}
+                <div class="col-4">
+                  <div class="p-2 bg-white rounded-3 border h-100">
+                    <div class="small text-muted">{{ h }}-Day ({{ f.target_date }})</div>
+                    <div class="fw-bold fs-6 text-dark">{{ f.predicted_price_inr | inr }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">
+                      {{ f.lower_bound_inr | inr }} – {{ f.upper_bound_inr | inr }}
+                    </div>
+                    <div class="small fw-semibold {% if f.pct_change_vs_current < 0 %}text-success{% elif f.pct_change_vs_current > 0 %}text-danger{% else %}text-muted{% endif %}">
+                      {% if f.pct_change_vs_current > 0 %}+{% endif %}{{ f.pct_change_vs_current }}%
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center small">
+            <span>
+              <strong>Estimated Max Savings:</strong>
+              <span class="text-success fw-bold">{{ product.expected_savings_inr | inr }}</span>
+              {% if product.best_forecast_horizon %}
+                (at {{ product.best_forecast_horizon }}-day horizon)
+              {% endif %}
+            </span>
+            <span class="text-muted fw-semibold">ML Forecast — estimate, not guaranteed</span>
           </div>
         </div>
-        <div class="col-md-6">
-          <div class="p-3 rounded-3 border h-100">
-            <div class="fw-bold small mb-1"><i class="bi bi-cpu text-primary me-1"></i> ML Forecast &amp; Smart Advice</div>
-            <p class="small text-muted mb-0">
-              7/15/30-day INR forecasts &amp; buying rules arrive in Stages 5–6; Wishlist &amp; Alerts in Stages 7–8.
-            </p>
-          </div>
-        </div>
+      {% endif %}
+
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('dashboard.history', product_id=product.id) }}" class="btn btn-pw-outline btn-sm">
+          <i class="bi bi-graph-up me-1"></i> Full History Analysis
+        </a>
+        <a href="{{ url_for('dashboard.index') }}" class="btn btn-pw-accent btn-sm">
+          <i class="bi bi-cpu me-1"></i> Model Performance
+        </a>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Interactive Historical Price Chart -->
-<section id="detailHistoryWidget" class="pw-card p-4 mb-5">
+<!-- Combined Historical + ML Forecast Chart -->
+<section id="detailHistoryWidget" class="pw-card p-4 mb-4">
   <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
     <div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
-        <h2 class="h5 fw-bold mb-0">Historical Price Trend (₹)</h2>
+        <h2 class="h5 fw-bold mb-0">Historical Price &amp; ML Forecast (₹)</h2>
         <span id="detailSourceBadge" class="pw-badge badge-synthetic">{{ product.data_source_label }}</span>
+        <span class="pw-badge badge-ml">ML Forecast</span>
       </div>
-      <div class="small text-muted">Solid blue line shows historical prices; dashed lines mark range min, average, and max.</div>
+      <div class="small text-muted">
+        Solid blue = historical prices &bull; Dashed purple + shaded band = ML Forecast (estimate, not guaranteed).
+      </div>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-1" role="group" aria-label="Historical chart range">
       <span id="detailChartSpinner" class="spinner-border spinner-border-sm text-primary me-2 d-none" role="status" aria-hidden="true"></span>
@@ -127,8 +165,28 @@
       {% endfor %}
     </div>
   </div>
-  <div style="height: 320px; position: relative;">
+  <div style="height: 340px; position: relative;">
     <canvas id="detailHistoryChart"></canvas>
+  </div>
+</section>
+
+<!-- Actual vs Predicted (Test Period) Evaluation Chart -->
+<section id="detailTestEvalWidget" class="pw-card p-4 mb-5">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Actual vs Predicted (Untouched Test Period)</h2>
+      <div class="small text-muted">
+        Compares real test-period prices against what our saved model predicted ahead without peeking at future data.
+      </div>
+    </div>
+    <div class="d-flex gap-1" role="group" aria-label="Test evaluation horizon">
+      <button type="button" class="btn btn-sm btn-pw-outline" data-test-horizon="7">7-Day</button>
+      <button type="button" class="btn btn-sm btn-pw-accent" data-test-horizon="15">15-Day</button>
+      <button type="button" class="btn btn-sm btn-pw-outline" data-test-horizon="30">30-Day</button>
+    </div>
+  </div>
+  <div style="height: 260px; position: relative;">
+    <canvas id="detailTestEvalChart"></canvas>
   </div>
 </section>
 
@@ -159,6 +217,9 @@
           canvasId: "detailHistoryChart",
           spinnerId: "detailChartSpinner",
           sourceBadgeId: "detailSourceBadge",
+          includeForecast: true,
+          testEvalContainerId: "detailTestEvalWidget",
+          testEvalCanvasId: "detailTestEvalChart",
           productId: {{ product.id }},
           initialRange: "90D"
         });

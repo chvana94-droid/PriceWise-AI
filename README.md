@@ -6,9 +6,9 @@
 
 > **Data Honesty Notice:** PriceWise AI uses synthetic demonstration price data generated for training and demonstration — not live marketplace prices. All prices are displayed in Indian Rupees (₹).
 
-## Current Build Status (Stage 4)
-- **Stage 1–3:** Project structure, Flask factory, `₹` formatting, 18-product catalogue + unique images, 8 SQLite ORM tables, 13,140-row 730-day synthetic dataset, CSV importer, and interactive Chart.js history views.
-- **Stage 4:** Leakage-safe feature engineering (`app/ml/features.py`), strict chronological train/val/test splits with horizon gaps, Naïve Baseline vs. Linear Regression vs. Random Forest vs. XGBoost (+ optional LSTM graceful fallback) for 7/15/30-day horizons, `scripts/train_models.py`, saved `.joblib` models + `metadata.json`, `ModelPerformance` SQLite records, `/api/model-performance`, and Stage 4 Model Comparison view on `/dashboard`.
+## Current Build Status (Stage 5)
+- **Stage 1–4:** Project structure, Flask factory, `₹` formatting, 18-product catalogue + unique images, 8 SQLite ORM tables, 13,140-row synthetic dataset, CSV importer, Chart.js history views, leakage-safe ML training & evaluation (`best_model_h7/15/30.joblib`).
+- **Stage 5:** Inference & fallback engine (`app/ml/predict.py`), CLI forecast runner (`scripts/run_predictions.py`), `Prediction` SQLite storage, `/api/products/<id>/forecast`, catalogue prediction chips + **"Biggest Predicted Drop (%)"** sort, combined Historical (solid blue) + ML Forecast (dashed purple + shaded uncertainty band) chart, and Actual-vs-Predicted test evaluation charts.
 
 ## Dataset & Real CSV Import
 > Synthetic demonstration data generated for training and demo; not real marketplace prices.
