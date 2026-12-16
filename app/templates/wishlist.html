@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}My Wishlist — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1">My Wishlist &amp; Tracked Products</h1>
+    <p class="text-muted mb-0">
+      Saved items for <strong>{{ current_user.name }}</strong> &bull; Total estimated/target savings:
+      <strong class="text-success">{{ total_potential_savings | inr }}</strong>
+    </p>
+  </div>
+  <a href="{{ url_for('products.catalogue') }}" class="btn btn-pw-primary btn-sm">
+    <i class="bi bi-plus-circle me-1"></i> Browse More Products
+  </a>
+</div>
+
+{% if wishlist_items %}
+  <!-- Summary Banner -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="pw-card p-3">
+        <div class="small text-muted">Saved Products</div>
+        <div class="h4 fw-bold mb-0">{{ wishlist_items|length }}</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="pw-card p-3">
+        <div class="small text-muted">Active Tracked Items</div>
+        <div class="h4 fw-bold text-primary mb-0">
+          {{ wishlist_items | selectattr('is_tracked') | list | length }}
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="pw-card p-3">
+        <div class="small text-muted">Total Potential Savings</div>
+        <div class="h4 fw-bold text-success mb-0">{{ total_potential_savings | inr }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wishlist Items -->
+  <div class="row g-4">
+    {% for entry in wishlist_items %}
+      {% set p = entry.product %}
+      <div class="col-12">
+        <div class="pw-card p-3 p-lg-4">
+          <div class="row g-3 align-items-center">
+            <div class="col-md-2">
+              <a href="{{ url_for('products.detail', product_id=p.id) }}">
+                <img src="{{ url_for('static', filename=p.image_path) }}" alt="{{ p.name }}"
+                     class="img-fluid rounded-3"
+                     onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/products/fallback.jpg') }}';">
+              </a>
+            </div>
+            <div class="col-md-5">
+              <div class="d-flex gap-2 align-items-center mb-1 flex-wrap">
+                <span class="pw-badge badge-synthetic">{{ p.category }}</span>
+                {% if p.recommendation %}
+                  <span class="pw-badge {{ p.recommendation.badge_class }}">{{ p.recommendation.label }}</span>
+                {% endif %}
+              </div>
+              <h2 class="h6 fw-bold mb-1">
+                <a href="{{ url_for('products.detail', product_id=p.id) }}" class="text-decoration-none text-dark">
+                  {{ p.name }}
+                </a>
+              </h2>
+              <div class="d-flex align-items-baseline gap-2 mb-1">
+                <span class="fw-bold fs-5">{{ p.current_price | inr }}</span>
+                {% if p.best_forecast_price %}
+                  <span class="small text-muted">Est. Best Forecast: {{ p.best_forecast_price | inr }}</span>
+                {% endif %}
+              </div>
+              <div class="small text-success fw-semibold">
+                Potential Savings: {{ entry.potential_savings_inr | inr }}
+                <span class="text-muted fw-normal">({{ entry.savings_source }})</span>
+              </div>
+            </div>
+
+            <div class="col-md-3">
+              <form method="post" action="{{ url_for('wishlist.set_target', product_id=p.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ url_for('wishlist.index') }}">
+                <label for="target-{{ p.id }}" class="form-label small fw-semibold mb-1">Target Price (₹)</label>
+                <div class="input-group input-group-sm">
+                  <input id="target-{{ p.id }}" type="number" min="1" step="1" name="target_price_inr"
+                         class="form-control" placeholder="e.g. 49999"
+                         value="{{ entry.target_price | int if entry.target_price else '' }}" required>
+                  <button type="submit" class="btn btn-pw-primary">Save</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="col-md-2 d-flex flex-md-column gap-2 justify-content-end">
+              <form method="post" action="{{ url_for('wishlist.toggle_track', wishlist_id=entry.wishlist_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm w-100 {% if entry.is_tracked %}btn-pw-outline{% else %}btn-warning{% endif %}">
+                  <i class="bi {% if entry.is_tracked %}bi-bell-fill text-primary{% else %}bi-bell-slash{% endif %} me-1"></i>
+                  {% if entry.is_tracked %}Tracking ON{% else %}Paused{% endif %}
+                </button>
+              </form>
+              <form method="post" action="{{ url_for('wishlist.remove', wishlist_id=entry.wishlist_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                  <i class="bi bi-trash me-1"></i> Remove
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="pw-card p-5 text-center">
+    <i class="bi bi-heart display-5 text-muted mb-3 d-block"></i>
+    <h2 class="h5 fw-bold mb-2">Your wishlist is empty</h2>
+    <p class="text-muted mb-3">Save products you want to track and set your INR target prices.</p>
+    <a href="{{ url_for('products.catalogue') }}" class="btn btn-pw-primary btn-sm">
+      Explore Catalogue
+    </a>
+  </div>
+{% endif %}
+{% endblock %}

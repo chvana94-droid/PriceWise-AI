@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Price Drop Calendar — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1">Price Drop &amp; Sale Calendar</h1>
+    <p class="text-muted mb-0">
+      Upcoming Indian e-commerce sale windows and estimated 7, 15, and 30-day ML price-drop windows.
+    </p>
+  </div>
+  <span class="pw-badge badge-ml"><i class="bi bi-calendar-event"></i> ML Forecast Windows (Estimates Only)</span>
+</div>
+
+<!-- Upcoming Indian Sale Events -->
+<div class="pw-card p-4 mb-4">
+  <h2 class="h5 fw-bold mb-3"><i class="bi bi-stars text-warning me-2"></i>Upcoming Indian E-Commerce Sale Anchors</h2>
+  <div class="row g-3">
+    {% for ev in sale_events %}
+      <div class="col-md-6 col-lg-4">
+        <div class="p-3 rounded-3 border h-100 bg-white">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="fw-bold small text-dark">{{ ev.date_str }}</span>
+            <span class="pw-badge {% if ev.is_soon %}badge-drop{% else %}badge-synthetic{% endif %}">
+              In {{ ev.days_away }} days
+            </span>
+          </div>
+          <div class="fw-bold mb-1">{{ ev.title }}</div>
+          <div class="small text-muted">{{ ev.description }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- 7 / 15 / 30-Day ML Forecast Drop Windows -->
+<div class="row g-4 mb-4">
+  {% for horizon in [7, 15, 30] %}
+    {% set items = windows.get(horizon, []) %}
+    <div class="col-lg-4">
+      <div class="pw-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h5 fw-bold mb-0">{{ horizon }}-Day Drop Window</h2>
+          <span class="pw-badge badge-ml">{{ items|length }} item(s)</span>
+        </div>
+        {% if items %}
+          <div class="list-group list-group-flush">
+            {% for entry in items[:6] %}
+              <a href="{{ url_for('products.detail', product_id=entry.product.id) }}" class="list-group-item list-group-item-action px-0">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div>
+                    <div class="fw-semibold small text-dark">{{ entry.product.name }}</div>
+                    <div class="small text-muted">Est. window: {{ entry.target_date }} &bull; {{ entry.confidence_level }}</div>
+                  </div>
+                  <div class="text-end text-nowrap">
+                    <div class="fw-bold text-success small">-{{ entry.expected_drop_pct }}%</div>
+                    <div class="small text-muted">Save {{ entry.expected_savings_inr | inr }}</div>
+                  </div>
+                </div>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No products have their lowest forecasted dip in this window right now.</p>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Full Forecast Drop Schedule Table -->
+<div class="pw-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h2 class="h5 fw-bold mb-0">All Estimated Price-Drop Windows</h2>
+    <span class="small text-muted fw-semibold">ML Forecast &mdash; estimate, not guaranteed</span>
+  </div>
+  {% if all_forecast_drops %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle small mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Target Date</th>
+            <th>Horizon</th>
+            <th>Product</th>
+            <th class="text-end">Current (₹)</th>
+            <th class="text-end">Est. Forecast (₹)</th>
+            <th class="text-end">Est. Savings</th>
+            <th class="text-center">Confidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in all_forecast_drops %}
+            <tr>
+              <td class="text-nowrap fw-semibold">{{ row.target_date }}</td>
+              <td>{{ row.horizon_days }} Days</td>
+              <td>
+                <a href="{{ url_for('products.detail', product_id=row.product.id) }}" class="text-dark fw-semibold text-decoration-none">
+                  {{ row.product.name }}
+                </a>
+              </td>
+              <td class="text-end">{{ row.product.current_price | inr }}</td>
+              <td class="text-end fw-bold text-primary">{{ row.predicted_price_inr | inr }}</td>
+              <td class="text-end text-success fw-semibold">{{ row.expected_savings_inr | inr }} (-{{ row.expected_drop_pct }}%)</td>
+              <td class="text-center"><span class="pw-badge badge-ml">{{ row.confidence_level }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="small text-muted mb-0">No forecasted drops available yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

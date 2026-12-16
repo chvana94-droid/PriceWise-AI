@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+  <div class="col-md-6 col-lg-5">
+    <div class="pw-card p-4 p-lg-5">
+      <div class="text-center mb-4">
+        <span class="pw-badge badge-ml mb-2"><i class="bi bi-shield-lock"></i> Secure Login</span>
+        <h1 class="h3 fw-bold mb-1">Welcome Back</h1>
+        <p class="text-muted small mb-0">Sign in to view your wishlist, tracked products, and INR alerts.</p>
+      </div>
+
+      <form method="post" action="{{ url_for('auth.login', next=next_url) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if next_url %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+        {% endif %}
+
+        <div class="mb-3">
+          <label for="loginEmail" class="form-label small fw-semibold">Email Address</label>
+          <input id="loginEmail" type="email" name="email" class="form-control" required
+                 autocomplete="email" placeholder="you@example.com" value="{{ email }}">
+        </div>
+
+        <div class="mb-3">
+          <label for="loginPassword" class="form-label small fw-semibold">Password</label>
+          <input id="loginPassword" type="password" name="password" class="form-control" required
+                 autocomplete="current-password" placeholder="Enter your password">
+        </div>
+
+        <div class="form-check mb-4">
+          <input id="loginRemember" type="checkbox" name="remember" class="form-check-input">
+          <label for="loginRemember" class="form-check-label small">Remember me on this device</label>
+        </div>
+
+        <div class="d-grid mb-3">
+          <button type="submit" class="btn btn-pw-primary">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+          </button>
+        </div>
+      </form>
+
+      <div class="text-center small text-muted">
+        Don't have an account yet?
+        <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create one here</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

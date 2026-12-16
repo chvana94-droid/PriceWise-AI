@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+
+{% block title %}My Price Alerts — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1">My Price Alerts &amp; Notifications</h1>
+    <p class="text-muted mb-0">
+      Configure INR target alerts, actual drop alerts, and ML forecast estimates — plus test with the demo simulator.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <span class="pw-badge {% if smtp_configured %}badge-good{% else %}badge-caution{% endif %}">
+      <i class="bi {% if smtp_configured %}bi-envelope-check{% else %}bi-envelope-slash{% endif %}"></i>
+      {% if smtp_configured %}SMTP Ready{% else %}SMTP Not Configured (Logs SKIPPED){% endif %}
+    </span>
+    <span class="pw-badge {% if scheduler_running %}badge-ml{% else %}badge-synthetic{% endif %}">
+      <i class="bi bi-clock-history"></i>
+      {% if scheduler_running %}Scheduler Active{% else %}Manual / On-Demand Check{% endif %}
+    </span>
+    <form method="post" action="{{ url_for('alerts.check_now') }}" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-pw-outline btn-sm">
+        <i class="bi bi-arrow-repeat me-1"></i> Check Alerts Now
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Notification Preferences Banner -->
+<div class="pw-card p-3 p-lg-4 mb-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <form method="post" action="{{ url_for('alerts.update_preferences') }}" class="d-flex flex-wrap align-items-center gap-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-check form-switch mb-0">
+        <input id="alertsGlobalNotify" type="checkbox" name="email_notifications_enabled" class="form-check-input"
+               {% if current_user.email_notifications_enabled %}checked{% endif %}>
+        <label for="alertsGlobalNotify" class="form-check-label fw-semibold small">
+          Send email alerts to <strong>{{ current_user.email }}</strong>
+        </label>
+      </div>
+      <button type="submit" class="btn btn-pw-primary btn-sm">Save Preference</button>
+    </form>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('auth.profile') }}" class="btn btn-pw-outline btn-sm">
+        <i class="bi bi-send me-1"></i> Test Email on Profile
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Create Alert Form -->
+  <div class="col-lg-5">
+    <div class="pw-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-3"><i class="bi bi-bell-plus text-primary me-2"></i>Create Price Alert</h2>
+      <form method="post" action="{{ url_for('alerts.create') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+          <label for="alertProductSelect" class="form-label small fw-semibold">Select Product</label>
+          <select id="alertProductSelect" name="product_id" class="form-select form-select-sm" required>
+            {% for p in products %}
+              <option value="{{ p.id }}" data-current-price="{{ p.current_price | round(0) | int }}">
+                {{ p.name }} ({{ p.current_price | inr }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label for="alertTargetInput" class="form-label small fw-semibold">Target Price (₹)</label>
+          <input id="alertTargetInput" type="number" min="1" step="1" name="target_price_inr"
+                 class="form-control form-control-sm" placeholder="e.g. 55000" required>
+        </div>
+
+        <div class="mb-3">
+          <div class="small fw-semibold mb-2">Alert Triggers</div>
+          <div class="form-check mb-1">
+            <input id="createTargetChk" type="checkbox" name="notify_on_target" class="form-check-input" checked>
+            <label for="createTargetChk" class="form-check-label small">
+              <strong>Target Reached</strong> &mdash; Current price &le; target ₹
+            </label>
+          </div>
+          <div class="form-check mb-1">
+            <input id="createDropChk" type="checkbox" name="notify_on_drop" class="form-check-input" checked>
+            <label for="createDropChk" class="form-check-label small">
+              <strong>Actual Drop</strong> &mdash; Observed price decreases
+            </label>
+          </div>
+          <div class="form-check">
+            <input id="createPredChk" type="checkbox" name="notify_on_prediction" class="form-check-input" checked>
+            <label for="createPredChk" class="form-check-label small">
+              <strong>Predicted Drop (ML Estimate)</strong> &mdash; Forecasted drop &ge; 4% (estimate, not guaranteed)
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-pw-primary btn-sm w-100">
+          <i class="bi bi-check-circle me-1"></i> Create Alert
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Demo Price-Change Simulator -->
+  <div class="col-lg-7" id="demo-simulator">
+    <div class="pw-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+        <h2 class="h5 fw-bold mb-0"><i class="bi bi-sliders text-primary me-2"></i>Demo Price-Change Simulator</h2>
+        <span class="pw-badge badge-synthetic">Tags rows as simulated_update</span>
+      </div>
+      <p class="small text-muted mb-3">
+        Simulate a price update for any demo product to test alert triggers (<code>TARGET_REACHED</code>,
+        <code>ACTUAL_DROP</code>, and <code>PREDICTED_DROP</code>) and inspect duplicate prevention live.
+      </p>
+
+      <form method="post" action="{{ url_for('alerts.simulate') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3 mb-3">
+          <div class="col-md-7">
+            <label for="simProductSelect" class="form-label small fw-semibold">Product to Simulate</label>
+            <select id="simProductSelect" name="product_id" class="form-select form-select-sm" required>
+              {% for p in products %}
+                <option value="{{ p.id }}" data-current-price="{{ p.current_price | round(0) | int }}">
+                  {{ p.name }} (Current: {{ p.current_price | inr }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label for="simNewPrice" class="form-label small fw-semibold">New Simulated Price (₹)</label>
+            <input id="simNewPrice" type="number" min="1" step="1" name="new_price_inr"
+                   class="form-control form-control-sm" placeholder="Enter new price in ₹" required>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div class="d-flex gap-1 flex-wrap">
+            <button type="button" class="btn btn-pw-outline btn-sm py-1 px-2 pw-sim-preset" data-pct="0.95">-5%</button>
+            <button type="button" class="btn btn-pw-outline btn-sm py-1 px-2 pw-sim-preset" data-pct="0.90">-10%</button>
+            <button type="button" class="btn btn-pw-outline btn-sm py-1 px-2 pw-sim-preset" data-pct="0.80">-20%</button>
+          </div>
+          <button type="submit" class="btn btn-pw-accent btn-sm">
+            <i class="bi bi-lightning-charge me-1"></i> Simulate Price Update &amp; Trigger Alerts
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Existing Alerts List -->
+<div class="pw-card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h2 class="h5 fw-bold mb-0"><i class="bi bi-bell text-primary me-2"></i>Configured Price Alerts ({{ alerts|length }})</h2>
+    <span class="small text-muted">Deduplication tracks <code>last_notified_price</code> &amp; unique <code>dedupe_key</code></span>
+  </div>
+
+  {% if alerts %}
+    <div class="row g-3">
+      {% for entry in alerts %}
+        {% set a = entry.alert %}
+        {% set p = entry.product %}
+        <div class="col-12">
+          <div class="p-3 rounded-3 border bg-white">
+            <div class="row g-3 align-items-center">
+              <div class="col-md-4">
+                <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                  <span class="pw-badge {% if a.is_active %}badge-good{% else %}badge-synthetic{% endif %}">
+                    {% if a.is_active %}Active{% else %}Paused{% endif %}
+                  </span>
+                  {% if entry.is_target_met %}
+                    <span class="pw-badge badge-drop">Target Met</span>
+                  {% endif %}
+                </div>
+                <a href="{{ url_for('products.detail', product_id=p.id) }}" class="fw-bold text-dark text-decoration-none d-block">
+                  {{ p.name }}
+                </a>
+                <div class="small text-muted mt-1">
+                  Current: <strong>{{ p.current_price | inr }}</strong> &bull;
+                  Target: <strong class="text-primary">{{ a.target_price_inr | inr }}</strong>
+                  {% if a.last_notified_price %}
+                    &bull; Last Notified: <strong>{{ a.last_notified_price | inr }}</strong>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="col-md-5">
+                <form method="post" action="{{ url_for('alerts.edit', alert_id=a.id) }}" class="row g-2 align-items-end">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <div class="col-sm-5">
+                    <label for="editTarget-{{ a.id }}" class="form-label small mb-1">Edit Target (₹)</label>
+                    <input id="editTarget-{{ a.id }}" type="number" min="1" step="1" name="target_price_inr"
+                           class="form-control form-control-sm" value="{{ a.target_price_inr | round(0) | int }}" required>
+                  </div>
+                  <div class="col-sm-7">
+                    <div class="d-flex flex-wrap gap-2 small mb-1">
+                      <label class="form-check-label">
+                        <input type="checkbox" name="notify_on_target" class="form-check-input me-1" {% if a.notify_on_target %}checked{% endif %}>Target
+                      </label>
+                      <label class="form-check-label">
+                        <input type="checkbox" name="notify_on_drop" class="form-check-input me-1" {% if a.notify_on_drop %}checked{% endif %}>Drop
+                      </label>
+                      <label class="form-check-label">
+                        <input type="checkbox" name="notify_on_prediction" class="form-check-input me-1" {% if a.notify_on_prediction %}checked{% endif %}>ML Est.
+                      </label>
+                    </div>
+                    <button type="submit" class="btn btn-pw-primary btn-sm py-1 px-2">Save Edit</button>
+                  </div>
+                </form>
+              </div>
+
+              <div class="col-md-3 d-flex justify-content-md-end gap-2">
+                <form method="post" action="{{ url_for('alerts.toggle', alert_id=a.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm {% if a.is_active %}btn-pw-outline{% else %}btn-warning{% endif %}">
+                    {% if a.is_active %}Pause{% else %}Enable{% endif %}
+                  </button>
+                </form>
+                <form method="post" action="{{ url_for('alerts.delete', alert_id=a.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">
+                    <i class="bi bi-trash me-1"></i> Delete
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="small text-muted mb-0">No alerts created yet. Use the form above or set a target price from your Wishlist.</p>
+  {% endif %}
+</div>
+
+<!-- Notification History -->
+<div class="pw-card p-4" id="notification-history">
+  <h2 class="h5 fw-bold mb-3"><i class="bi bi-envelope-paper text-primary me-2"></i>Notification History ({{ notifications|length }})</h2>
+
+  {% if notifications %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle small mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Time (UTC)</th>
+            <th>Type</th>
+            <th>Product &amp; Subject</th>
+            <th class="text-end">Price Move</th>
+            <th class="text-center">Status</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for n in notifications %}
+            <tr>
+              <td class="text-nowrap text-muted">{{ n.created_at.strftime('%Y-%m-%d %H:%M') if n.created_at else '—' }}</td>
+              <td>
+                {% if n.type == 'TARGET_REACHED' %}
+                  <span class="pw-badge badge-good">TARGET_REACHED</span>
+                {% elif n.type == 'ACTUAL_DROP' %}
+                  <span class="pw-badge badge-drop">ACTUAL_DROP</span>
+                {% else %}
+                  <span class="pw-badge badge-ml">PREDICTED_DROP (Est.)</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="fw-semibold">{{ n.product.name if n.product else ('Product #' ~ n.product_id) }}</div>
+                <div class="text-muted">{{ n.subject }}</div>
+              </td>
+              <td class="text-end text-nowrap">
+                {% if n.old_price_inr and n.new_price_inr %}
+                  {{ n.old_price_inr | inr }} &rarr; <strong>{{ n.new_price_inr | inr }}</strong>
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td class="text-center">
+                {% if n.status == 'SENT' %}
+                  <span class="pw-badge badge-good">SENT</span>
+                {% elif n.status == 'FAILED' %}
+                  <span class="pw-badge badge-up">FAILED</span>
+                {% else %}
+                  <span class="pw-badge badge-caution">SKIPPED</span>
+                {% endif %}
+              </td>
+              <td class="text-muted">{{ n.error_message or 'Delivered cleanly' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="small text-muted mb-0">No notifications logged yet. Run the Demo Price-Change Simulator above to test alert triggers.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    var alertProd = document.getElementById("alertProductSelect");
+    var alertTarget = document.getElementById("alertTargetInput");
+    if (alertProd && alertTarget && !alertTarget.value) {
+      var opt = alertProd.options[alertProd.selectedIndex];
+      var curr = opt ? Number(opt.getAttribute("data-current-price")) : 0;
+      if (curr > 0) {
+        alertTarget.value = Math.max(1, Math.round(curr * 0.92));
+      }
+      alertProd.addEventListener("change", function () {
+        var sel = alertProd.options[alertProd.selectedIndex];
+        var p = sel ? Number(sel.getAttribute("data-current-price")) : 0;
+        if (p > 0) {
+          alertTarget.value = Math.max(1, Math.round(p * 0.92));
+        }
+      });
+    }
+
+    var simProd = document.getElementById("simProductSelect");
+    var simInput = document.getElementById("simNewPrice");
+    function fillSim(pct) {
+      if (!simProd || !simInput) { return; }
+      var sel = simProd.options[simProd.selectedIndex];
+      var p = sel ? Number(sel.getAttribute("data-current-price")) : 0;
+      if (p > 0) {
+        simInput.value = Math.max(1, Math.round(p * pct));
+      }
+    }
+    if (simProd && simInput) {
+      fillSim(0.90);
+      simProd.addEventListener("change", function () { fillSim(0.90); });
+      document.querySelectorAll(".pw-sim-preset").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          fillSim(Number(btn.getAttribute("data-pct")));
+        });
+      });
+    }
+  });
+</script>
+{% endblock %}

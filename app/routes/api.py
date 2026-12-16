@@ -3,8 +3,11 @@
 import json
 from pathlib import Path
 from flask import Blueprint, jsonify, request
+from flask_login import current_user, login_required
+from sqlalchemy.exc import SQLAlchemyError
 
-from app.models import ModelPerformance
+from app.extensions import db
+from app.models import ModelPerformance, Product, Wishlist
 from app.services.catalog_service import (
     filter_and_sort_products,
     get_product_by_id,
@@ -130,5 +133,47 @@ def model_performance():
                 }
                 for r in rows
             ],
+        }
+    ), 200
+
+
+@api_bp.route("/wishlist/toggle", methods=["POST"])
+@login_required
+def toggle_wishlist_api():
+    """Toggle a product in the authenticated user's wishlist via AJAX."""
+    payload = request.get_json(silent=True) or request.form
+    raw_pid = payload.get("product_id")
+    try:
+        product_id = int(raw_pid)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid product_id.", "status": 400}), 400
+
+    product = db.session.get(Product, product_id)
+    if product is None or not product.is_active:
+        return jsonify({"error": "Product not found.", "status": 404}), 404
+
+    existing = Wishlist.query.filter_by(user_id=current_user.id, product_id=product_id).first()
+    try:
+        if existing:
+            db.session.delete(existing)
+            in_wishlist = False
+            msg = f"Removed '{product.name}' from your wishlist."
+        else:
+            db.session.add(Wishlist(user_id=current_user.id, product_id=product_id, is_tracked=True))
+            in_wishlist = True
+            msg = f"Saved '{product.name}' to your wishlist."
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify({"error": "Database error updating wishlist.", "status": 500}), 500
+
+    count = Wishlist.query.filter_by(user_id=current_user.id).count()
+    return jsonify(
+        {
+            "status": "ok",
+            "product_id": product_id,
+            "in_wishlist": in_wishlist,
+            "wishlist_count": count,
+            "message": msg,
         }
     ), 200

@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Savings Calculator — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1">INR Savings Calculator</h1>
+    <p class="text-muted mb-0">
+      Calculate instant rupee savings, effective discount %, and your personal wishlist target savings.
+    </p>
+  </div>
+  <span class="pw-badge badge-good"><i class="bi bi-calculator"></i> All Calculations in INR ₹</span>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Interactive Calculator -->
+  <div class="col-lg-6">
+    <div class="pw-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-3"><i class="bi bi-cash-coin text-primary me-2"></i>Deal &amp; Target Price Calculator</h2>
+
+      <div class="mb-3">
+        <label for="calcProductPreset" class="form-label small fw-semibold">Pre-fill from Demo Product (Optional)</label>
+        <select id="calcProductPreset" class="form-select form-select-sm">
+          <option value="">-- Enter custom INR prices --</option>
+          {% for p in products %}
+            <option value="{{ p.id }}"
+                    data-orig="{{ p.max_price | round(0) | int }}"
+                    data-curr="{{ p.current_price | round(0) | int }}"
+                    data-forecast="{{ (p.best_forecast_price or p.current_price) | round(0) | int }}">
+              {{ p.name }} (Current: {{ p.current_price | inr }}, Best Forecast: {{ (p.best_forecast_price or p.current_price) | inr }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-sm-6">
+          <label for="calcOrigPrice" class="form-label small fw-semibold">Original / List Price (₹)</label>
+          <input id="calcOrigPrice" type="number" min="1" step="1" class="form-control" value="69999">
+        </div>
+        <div class="col-sm-6">
+          <label for="calcTargetPrice" class="form-label small fw-semibold">Offer / Target Price (₹)</label>
+          <input id="calcTargetPrice" type="number" min="1" step="1" class="form-control" value="56999">
+        </div>
+        <div class="col-sm-6">
+          <label for="calcExtraPct" class="form-label small fw-semibold">Extra Bank / Coupon Discount (%)</label>
+          <input id="calcExtraPct" type="number" min="0" max="80" step="0.5" class="form-control" value="5">
+        </div>
+        <div class="col-sm-6">
+          <label for="calcQty" class="form-label small fw-semibold">Quantity</label>
+          <input id="calcQty" type="number" min="1" max="100" step="1" class="form-control" value="1">
+        </div>
+      </div>
+
+      <div class="p-3 rounded-3" style="background-color: var(--pw-bg); border: 1px solid var(--pw-border);">
+        <div class="row g-3 text-center">
+          <div class="col-6">
+            <div class="small text-muted">Final Effective Price / Unit</div>
+            <div id="calcFinalUnit" class="h4 fw-bold text-dark mb-0">—</div>
+          </div>
+          <div class="col-6">
+            <div class="small text-muted">Total Discount</div>
+            <div id="calcDiscountPct" class="h4 fw-bold text-primary mb-0">—</div>
+          </div>
+          <div class="col-6">
+            <div class="small text-muted">Savings per Unit</div>
+            <div id="calcUnitSavings" class="h5 fw-bold text-success mb-0">—</div>
+          </div>
+          <div class="col-6">
+            <div class="small text-muted">Total Savings</div>
+            <div id="calcTotalSavings" class="h5 fw-bold text-success mb-0">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Personal Wishlist Target Savings -->
+  <div class="col-lg-6">
+    <div class="pw-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold mb-0"><i class="bi bi-piggy-bank text-success me-2"></i>Wishlist Target Savings</h2>
+        {% if current_user.is_authenticated %}
+          <span class="pw-badge badge-good">Total: {{ total_wishlist_savings | inr }}</span>
+        {% endif %}
+      </div>
+
+      {% if current_user.is_authenticated %}
+        {% if wishlist_rows %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th>Product</th>
+                  <th class="text-end">Current (₹)</th>
+                  <th class="text-end">Target / Est.</th>
+                  <th class="text-end">Savings (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in wishlist_rows %}
+                  <tr>
+                    <td>
+                      <a href="{{ url_for('products.detail', product_id=row.product.id) }}" class="fw-semibold text-dark text-decoration-none">
+                        {{ row.product.name }}
+                      </a>
+                      <div class="text-muted">{{ row.source }}</div>
+                    </td>
+                    <td class="text-end">{{ row.product.current_price | inr }}</td>
+                    <td class="text-end">
+                      {% if row.target_price %}
+                        {{ row.target_price | inr }}
+                      {% elif row.product.best_forecast_price %}
+                        {{ row.product.best_forecast_price | inr }}
+                      {% else %}—{% endif %}
+                    </td>
+                    <td class="text-end fw-bold text-success">{{ row.savings_inr | inr }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="small text-muted mb-3">Your wishlist is empty. Save products from the catalogue to track cumulative INR savings here.</p>
+          <a href="{{ url_for('products.catalogue') }}" class="btn btn-pw-primary btn-sm">Browse Catalogue</a>
+        {% endif %}
+      {% else %}
+        <p class="small text-muted mb-3">
+          Sign in to calculate cumulative savings across your saved wishlist items and custom INR target prices.
+        </p>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('auth.login', next='/calculator') }}" class="btn btn-pw-primary btn-sm">Sign In</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-pw-outline btn-sm">Create Account</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    var preset = document.getElementById("calcProductPreset");
+    var origEl = document.getElementById("calcOrigPrice");
+    var targetEl = document.getElementById("calcTargetPrice");
+    var extraEl = document.getElementById("calcExtraPct");
+    var qtyEl = document.getElementById("calcQty");
+
+    function recalc() {
+      var orig = Math.max(0, Number(origEl.value) || 0);
+      var targ = Math.max(0, Number(targetEl.value) || 0);
+      var extra = Math.min(80, Math.max(0, Number(extraEl.value) || 0));
+      var qty = Math.max(1, Math.round(Number(qtyEl.value) || 1));
+
+      var finalUnit = targ * (1 - extra / 100);
+      var unitSave = Math.max(0, orig - finalUnit);
+      var totalSave = unitSave * qty;
+      var pct = orig > 0 ? ((unitSave / orig) * 100) : 0;
+
+      document.getElementById("calcFinalUnit").textContent = window.formatINR(finalUnit);
+      document.getElementById("calcUnitSavings").textContent = window.formatINR(unitSave);
+      document.getElementById("calcTotalSavings").textContent = window.formatINR(totalSave);
+      document.getElementById("calcDiscountPct").textContent = pct.toFixed(1) + "%";
+    }
+
+    if (preset) {
+      preset.addEventListener("change", function () {
+        var opt = preset.options[preset.selectedIndex];
+        if (opt && opt.value) {
+          origEl.value = opt.getAttribute("data-curr") || opt.getAttribute("data-orig");
+          targetEl.value = opt.getAttribute("data-forecast") || opt.getAttribute("data-curr");
+          recalc();
+        }
+      });
+    }
+
+    [origEl, targetEl, extraEl, qtyEl].forEach(function (el) {
+      if (el) { el.addEventListener("input", recalc); }
+    });
+    recalc();
+  });
+</script>
+{% endblock %}

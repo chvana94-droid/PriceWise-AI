@@ -5,6 +5,7 @@ from flask import Blueprint, abort, render_template, request
 from app.services.catalog_service import (
     SORT_OPTIONS,
     filter_and_sort_products,
+    get_all_products_with_metrics,
     get_filter_options,
     get_product_by_id,
     get_related_products,
@@ -71,13 +72,53 @@ def detail(product_id):
 
 @products_bp.route("/compare")
 def compare():
-    """Product Comparison page (implemented in Stage 9)."""
+    """Compare 2 to 4 products side by side across INR metrics, forecasts, and recommendations."""
+    all_products = get_all_products_with_metrics()
+    by_id = {p["id"]: p for p in all_products}
+
+    raw_ids = request.args.getlist("ids")
+    selected_ids = []
+    for raw in raw_ids:
+        try:
+            pid = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if pid in by_id and pid not in selected_ids:
+            selected_ids.append(pid)
+
+    validation_error = None
+    if not raw_ids:
+        selected_ids = [p["id"] for p in all_products[:3]]
+    elif len(selected_ids) < 2:
+        validation_error = "Please select at least 2 products to compare (showing default selection)."
+        for p in all_products:
+            if p["id"] not in selected_ids:
+                selected_ids.append(p["id"])
+            if len(selected_ids) >= 2:
+                break
+    elif len(selected_ids) > 4:
+        validation_error = "You can compare up to 4 products at a time; showing the first 4 selected."
+        selected_ids = selected_ids[:4]
+
+    compared = [by_id[pid] for pid in selected_ids if pid in by_id]
+    best_value_id = None
+    biggest_drop_id = None
+    if compared:
+        best_value_id = min(
+            compared,
+            key=lambda p: p["current_price"] / max(1.0, p["avg_price"]),
+        )["id"]
+        biggest_drop_id = max(
+            compared,
+            key=lambda p: (p["expected_drop_pct"], p["expected_savings_inr"]),
+        )["id"]
+
     return render_template(
-        "coming_soon.html",
-        page_title="Product Comparison",
-        target_stage="Stage 9",
-        description=(
-            "Compare 2 to 4 products side by side across current INR price, "
-            "historical minimum/average, 7/15/30-day ML forecasts, and recommendations."
-        ),
+        "compare.html",
+        all_products=all_products,
+        compared=compared,
+        selected_ids=selected_ids,
+        best_value_id=best_value_id,
+        biggest_drop_id=biggest_drop_id,
+        validation_error=validation_error,
     )

@@ -5,15 +5,91 @@
 {% block content %}
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
   <div>
-    <h1 class="h2 fw-bold mb-1">ML Model Evaluation &amp; Comparison</h1>
+    <h1 class="h2 fw-bold mb-1">AI KPI Dashboard &amp; ML Model Evaluation</h1>
     <p class="text-muted mb-0">
-      Chronological untouched test-set performance across 7, 15, and 30-day horizons (errors in ₹ and %)
+      Live market decision KPIs, forecasted INR drops, and chronological ML test-set evaluation across 7, 15, and 30-day horizons
     </p>
   </div>
   <span class="pw-badge badge-ml">
-    <i class="bi bi-cpu"></i> Stage 4 ML Pipeline &bull; Full KPI Dashboard in Stage 9
+    <i class="bi bi-cpu"></i> Full KPI &amp; ML Analytics Dashboard
   </span>
 </div>
+
+{% if kpis %}
+  <!-- Stage 9 Executive KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="pw-card p-3 h-100">
+        <div class="small text-muted">Tracked Demo Products</div>
+        <div class="h3 fw-bold mb-0">{{ kpis.total_products }}</div>
+        <div class="small text-muted">{{ kpis.total_history_rows }} daily price rows</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="pw-card p-3 h-100">
+        <div class="small text-muted">Good Deals Today</div>
+        <div class="h3 fw-bold text-success mb-0">{{ kpis.good_deals }}</div>
+        <div class="small text-muted">Buy Now: {{ kpis.buy_now }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="pw-card p-3 h-100">
+        <div class="small text-muted">Wait for Drop Signals</div>
+        <div class="h3 fw-bold text-primary mb-0">{{ kpis.wait_drops }}</div>
+        <div class="small text-muted">May Increase: {{ kpis.may_increase }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="pw-card p-3 h-100">
+        <div class="small text-muted">Avg Forecasted Savings</div>
+        <div class="h3 fw-bold text-success mb-0">{{ kpis.avg_expected_savings | inr }}</div>
+        <div class="small text-muted">
+          {% if user_kpis %}
+            My Alerts: {{ user_kpis.active_alerts }} &bull; Sent: {{ user_kpis.sent_notifications }}
+          {% else %}
+            ML estimate across 7–30d
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+{% if top_forecast_drops %}
+  <div class="pw-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <h2 class="h5 fw-bold mb-0"><i class="bi bi-graph-down-arrow text-success me-2"></i>Top Forecasted Price Drops (Est.)</h2>
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('products.compare') }}" class="btn btn-pw-outline btn-sm">Compare Products</a>
+        <a href="{{ url_for('main.calendar') }}" class="btn btn-pw-outline btn-sm">Drop Calendar</a>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle small mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Product</th>
+            <th>Recommendation</th>
+            <th class="text-end">Current (₹)</th>
+            <th class="text-end">Best Forecast (₹)</th>
+            <th class="text-end">Est. Savings</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in top_forecast_drops %}
+            <tr>
+              <td><a href="{{ url_for('products.detail', product_id=p.id) }}" class="fw-semibold text-dark text-decoration-none">{{ p.name }}</a></td>
+              <td><span class="pw-badge {{ p.recommendation.badge_class }}">{{ p.recommendation.label }}</span></td>
+              <td class="text-end">{{ p.current_price | inr }}</td>
+              <td class="text-end fw-bold text-primary">{{ p.best_forecast_price | inr }} ({{ p.best_forecast_horizon }}d)</td>
+              <td class="text-end text-success fw-bold">{{ p.expected_savings_inr | inr }} (-{{ p.expected_drop_pct }}%)</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
 
 {% if performance_rows %}
   <!-- Best Model Summary Cards -->

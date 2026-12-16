@@ -39,7 +39,12 @@ class Config:
     SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "")
     SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
     MAIL_FROM_NAME = os.environ.get("MAIL_FROM_NAME", "PriceWise AI")
+    MAIL_BACKEND = os.environ.get("MAIL_BACKEND", "smtp")
     APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5000")
+
+    # Background scheduler settings (Stage 8)
+    SCHEDULER_ENABLED = os.environ.get("SCHEDULER_ENABLED", "true").lower() == "true"
+    ALERT_CHECK_INTERVAL_MINUTES = int(os.environ.get("ALERT_CHECK_INTERVAL_MINUTES", "60"))
 
 
 class DevelopmentConfig(Config):
@@ -54,6 +59,7 @@ class TestingConfig(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     WTF_CSRF_ENABLED = False
+    SCHEDULER_ENABLED = False
 
 
 class ProductionConfig(Config):

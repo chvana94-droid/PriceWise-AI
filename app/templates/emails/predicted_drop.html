@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <body style="font-family: Arial, sans-serif; color: #0F172A; background-color: #F7F8FC; padding: 24px;">
+    <div style="max-width: 600px; margin: 0 auto; background: #FFFFFF; border: 1px solid #DDD6FE; border-radius: 12px; padding: 24px;">
+      <div style="font-size: 12px; font-weight: 700; color: #7C3AED; text-transform: uppercase; letter-spacing: 0.05em;">
+        ML Forecast Estimate (Not an Actual Drop)
+      </div>
+      <h1 style="font-size: 20px; margin: 8px 0 12px;">{{ product.name }}</h1>
+      <p style="font-size: 14px; color: #334155;">Hello {{ user_name }},</p>
+      <p style="font-size: 14px; color: #334155;">
+        Our Machine Learning model estimates that <strong>{{ product.name }}</strong>
+        (currently <strong>{{ old_price | inr }}</strong>) could drop toward
+        <strong style="color: #7C3AED;">{{ new_price | inr }}</strong> over the next
+        <strong>{{ forecast_horizon or 15 }} days</strong> (Confidence: <strong>{{ confidence_level }}</strong>).
+      </p>
+      <div style="background: #F5F3FF; border-left: 4px solid #7C3AED; padding: 12px; font-size: 13px; color: #475569; margin: 14px 0;">
+        <strong>Important Notice:</strong> This is a statistical ML forecast estimate, not an actual
+        price drop and not a guaranteed future price.
+      </div>
+      <p style="margin: 20px 0;">
+        <a href="{{ product_url }}" style="background: #7C3AED; color: #FFFFFF; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600;">
+          View Forecast &amp; Recommendation
+        </a>
+        <a href="{{ alerts_url }}" style="margin-left: 10px; color: #2563EB; text-decoration: none; font-size: 13px;">
+          Manage Alerts
+        </a>
+      </p>
+      <p style="font-size: 12px; color: #64748B; margin-top: 20px;">
+        PriceWise AI &mdash; Predict. Track. Save. (All prices in INR ₹; ML forecast estimates are not guarantees).
+      </p>
+    </div>
+  </body>
+</html>

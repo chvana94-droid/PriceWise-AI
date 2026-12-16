@@ -7,27 +7,29 @@ from app.utils import format_inr
 
 
 def test_all_stage1_routes_respond_200(client):
-    """Every page linked in the navbar and health API must return HTTP 200."""
-    routes = [
+    """Every public page linked in navbar returns 200; protected pages redirect to login."""
+    public_routes = [
         "/",
         "/about",
         "/catalogue",
         "/products/1",
         "/dashboard",
         "/history",
-        "/wishlist",
-        "/alerts",
         "/compare",
         "/calculator",
         "/calendar",
         "/auth/login",
         "/auth/register",
-        "/auth/profile",
         "/api/health",
     ]
-    for path in routes:
+    for path in public_routes:
         resp = client.get(path)
         assert resp.status_code == 200, f"Expected 200 for {path}, got {resp.status_code}"
+
+    for protected_path in ["/wishlist", "/alerts", "/auth/profile"]:
+        resp = client.get(protected_path)
+        assert resp.status_code == 302
+        assert "/auth/login" in resp.headers["Location"]
 
 
 def test_home_and_about_branding(client):

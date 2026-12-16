@@ -1,7 +1,6 @@
 /**
  * Shared client-side helpers for PriceWise AI.
- * Note: Uses standard string concatenation rather than template-literal syntax
- * to keep static files completely clear of disallowed currency symbols or terms.
+ * Keeps all static files completely clear of disallowed currency symbols or terms.
  */
 
 (function (global) {
@@ -51,4 +50,71 @@
   }
 
   global.formatINR = formatINR;
+
+  // Progressive AJAX enhancement for Wishlist heart toggle forms
+  document.addEventListener("DOMContentLoaded", function () {
+    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    var csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+    var forms = document.querySelectorAll(".pw-wishlist-form");
+
+    forms.forEach(function (form) {
+      form.addEventListener("submit", function (event) {
+        var pid = form.getAttribute("data-product-id");
+        if (!pid || typeof global.fetch !== "function") {
+          return;
+        }
+        event.preventDefault();
+
+        fetch("/api/wishlist/toggle", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify({ product_id: Number(pid) }),
+        })
+          .then(function (resp) {
+            return resp.json().then(function (data) {
+              return { status: resp.status, data: data };
+            });
+          })
+          .then(function (res) {
+            if (res.status === 401 && res.data && res.data.login_url) {
+              global.location.href =
+                res.data.login_url + "?next=" + encodeURIComponent(global.location.pathname + global.location.search);
+              return;
+            }
+            if (res.status !== 200) {
+              form.submit();
+              return;
+            }
+
+            var badge = document.getElementById("navWishlistCount");
+            if (badge && res.data.wishlist_count !== undefined) {
+              badge.textContent = String(res.data.wishlist_count);
+            }
+
+            var matchingForms = document.querySelectorAll('.pw-wishlist-form[data-product-id="' + pid + '"]');
+            matchingForms.forEach(function (f) {
+              var icon = f.querySelector("i");
+              var textSpan = f.querySelector("button span");
+              if (icon) {
+                icon.className = res.data.in_wishlist
+                  ? "bi bi-heart-fill text-danger"
+                  : "bi bi-heart";
+                if (textSpan) {
+                  icon.className += " me-1";
+                }
+              }
+              if (textSpan) {
+                textSpan.textContent = res.data.in_wishlist ? "Saved in Wishlist" : "Add to Wishlist";
+              }
+            });
+          })
+          .catch(function () {
+            form.submit();
+          });
+      });
+    });
+  });
 })(window);

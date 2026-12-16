@@ -169,7 +169,17 @@
         </div>
       {% endif %}
 
-      <div class="d-flex flex-wrap gap-2">
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <form method="post" action="{{ url_for('wishlist.toggle', product_id=product.id) }}"
+              class="pw-wishlist-form" data-product-id="{{ product.id }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ url_for('products.detail', product_id=product.id) }}">
+          {% set saved = product.id in user_wishlist_ids %}
+          <button type="submit" class="btn btn-pw-outline btn-sm">
+            <i class="bi {% if saved %}bi-heart-fill text-danger{% else %}bi-heart{% endif %} me-1"></i>
+            <span>{% if saved %}Saved in Wishlist{% else %}Add to Wishlist{% endif %}</span>
+          </button>
+        </form>
         <a href="{{ url_for('dashboard.history', product_id=product.id) }}" class="btn btn-pw-outline btn-sm">
           <i class="bi bi-graph-up me-1"></i> Full History Analysis
         </a>
@@ -177,6 +187,28 @@
           <i class="bi bi-cpu me-1"></i> Model Performance
         </a>
       </div>
+
+      <!-- Track Price with INR Target Input -->
+      <form method="post" action="{{ url_for('wishlist.set_target', product_id=product.id) }}"
+            class="p-3 rounded-3 border bg-light">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ url_for('products.detail', product_id=product.id) }}">
+        <div class="row g-2 align-items-end">
+          <div class="col-sm-7">
+            <label for="detailTargetPrice" class="form-label small fw-semibold mb-1">
+              Track Price &amp; Set Target (₹)
+            </label>
+            <input id="detailTargetPrice" type="number" min="1" step="1" name="target_price_inr"
+                   class="form-control form-control-sm"
+                   placeholder="e.g. {{ (product.current_price * 0.92) | int }}" required>
+          </div>
+          <div class="col-sm-5 d-grid">
+            <button type="submit" class="btn btn-pw-primary btn-sm">
+              <i class="bi bi-bell me-1"></i> Track Target Price
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 </div>

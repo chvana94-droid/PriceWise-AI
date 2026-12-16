@@ -1,10 +1,12 @@
 """AI Prediction Dashboard and Historical Price Analysis routes."""
 
+from collections import Counter
 import json
 from pathlib import Path
 from flask import Blueprint, render_template, request
+from flask_login import current_user
 
-from app.models import ModelPerformance
+from app.models import ModelPerformance, Notification, PriceAlert, PriceHistory, Wishlist
 from app.services.catalog_service import (
     get_all_products_with_metrics,
     get_product_by_id,
@@ -16,7 +18,7 @@ dashboard_bp = Blueprint("dashboard", __name__)
 
 @dashboard_bp.route("/dashboard")
 def index():
-    """Render ML model evaluation & comparison view (expanded with full KPIs in Stage 9)."""
+    """Render full AI KPI Dashboard + ML model evaluation & comparison view."""
     rows = (
         ModelPerformance.query.order_by(
             ModelPerformance.horizon_days.asc(), ModelPerformance.rmse.asc()
@@ -30,6 +32,44 @@ def index():
     feature_importances = metadata.get("feature_importances", {}).get("15", [])
     products = get_all_products_with_metrics()
 
+    # Stage 9 KPI & market summary metrics
+    total_products = len(products)
+    total_history_rows = PriceHistory.query.count()
+    rec_counts = Counter(
+        p["recommendation"]["label"]
+        for p in products
+        if p.get("recommendation")
+    )
+    avg_expected_savings = (
+        round(sum(float(p.get("expected_savings_inr") or 0.0) for p in products) / total_products, 2)
+        if total_products
+        else 0.0
+    )
+    top_forecast_drops = sorted(
+        [p for p in products if p.get("expected_drop_pct", 0) > 0],
+        key=lambda p: (-p["expected_drop_pct"], -p["expected_savings_inr"]),
+    )[:5]
+
+    user_kpis = None
+    if current_user.is_authenticated:
+        user_kpis = {
+            "wishlist_count": Wishlist.query.filter_by(user_id=current_user.id).count(),
+            "active_alerts": PriceAlert.query.filter_by(user_id=current_user.id, is_active=True).count(),
+            "sent_notifications": Notification.query.filter_by(
+                user_id=current_user.id, status="SENT"
+            ).count(),
+        }
+
+    kpis = {
+        "total_products": total_products,
+        "total_history_rows": total_history_rows,
+        "good_deals": rec_counts.get("GOOD DEAL", 0),
+        "wait_drops": rec_counts.get("WAIT FOR PRICE DROP", 0),
+        "buy_now": rec_counts.get("BUY NOW", 0),
+        "may_increase": rec_counts.get("PRICE MAY INCREASE", 0),
+        "avg_expected_savings": avg_expected_savings,
+    }
+
     return render_template(
         "dashboard.html",
         performance_rows=rows,
@@ -38,6 +78,9 @@ def index():
         lstm_status=lstm_status,
         feature_importances=feature_importances,
         products=products,
+        kpis=kpis,
+        top_forecast_drops=top_forecast_drops,
+        user_kpis=user_kpis,
     )
 
 

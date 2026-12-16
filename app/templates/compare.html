@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block title %}Product Comparison — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1">Side-by-Side Product Comparison</h1>
+    <p class="text-muted mb-0">
+      Compare 2 to 4 products across current INR price, historical min/avg, 7/15/30-day ML forecasts, and smart buying advice.
+    </p>
+  </div>
+  <span class="pw-badge badge-ml"><i class="bi bi-columns-gap"></i> Comparing {{ compared|length }} products</span>
+</div>
+
+{% if validation_error %}
+  <div class="alert alert-warning rounded-3" role="alert">
+    <i class="bi bi-exclamation-triangle me-1"></i> {{ validation_error }}
+  </div>
+{% endif %}
+
+<!-- Product Selector -->
+<div class="pw-card p-3 p-lg-4 mb-4">
+  <form id="compareSelectForm" method="get" action="{{ url_for('products.compare') }}">
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+      <div class="small fw-semibold">Select 2 to 4 Demo Products to Compare</div>
+      <div id="compareLimitWarning" class="small text-danger d-none">
+        Please select between 2 and 4 products.
+      </div>
+    </div>
+    <div class="row g-2 mb-3">
+      {% for p in all_products %}
+        <div class="col-sm-6 col-md-4 col-lg-3">
+          <label class="d-flex align-items-center gap-2 p-2 rounded-3 border bg-white small h-100" style="cursor: pointer;">
+            <input type="checkbox" name="ids" value="{{ p.id }}" class="form-check-input pw-compare-chk mt-0"
+                   {% if p.id in selected_ids %}checked{% endif %}>
+            <span class="text-truncate">
+              <strong>{{ p.brand }}</strong> &mdash; {{ p.name }}
+            </span>
+          </label>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-pw-primary btn-sm">
+        <i class="bi bi-arrow-left-right me-1"></i> Compare Selected
+      </button>
+      <a href="{{ url_for('products.compare') }}" class="btn btn-pw-outline btn-sm">Reset Default</a>
+    </div>
+  </form>
+</div>
+
+{% if compared %}
+  <!-- Comparison Matrix -->
+  <div class="pw-card p-3 p-lg-4">
+    <div class="table-responsive">
+      <table class="table table-bordered align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="min-width: 170px;">Metric</th>
+            {% for p in compared %}
+              <th class="text-center" style="min-width: 210px;">
+                <a href="{{ url_for('products.detail', product_id=p.id) }}" class="text-decoration-none text-dark d-block">
+                  <img src="{{ url_for('static', filename=p.image_path) }}" alt="{{ p.name }}"
+                       class="rounded-3 mb-2" style="height: 85px; width: 130px; object-fit: cover;">
+                  <div class="fw-bold small">{{ p.name }}</div>
+                </a>
+                <div class="d-flex justify-content-center gap-1 mt-1 flex-wrap">
+                  {% if p.id == best_value_id %}
+                    <span class="pw-badge badge-good">Best Value vs Avg</span>
+                  {% endif %}
+                  {% if p.id == biggest_drop_id and p.expected_drop_pct > 0 %}
+                    <span class="pw-badge badge-drop">Biggest Forecast Drop</span>
+                  {% endif %}
+                </div>
+              </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th class="text-muted small">Category / Brand</th>
+            {% for p in compared %}
+              <td class="text-center small">{{ p.category }} &bull; <strong>{{ p.brand }}</strong></td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th class="text-muted small">Current Price (₹)</th>
+            {% for p in compared %}
+              <td class="text-center">
+                <div class="fs-5 fw-bold text-dark">{{ p.current_price | inr }}</div>
+                {% if p.discount_pct > 0 %}
+                  <span class="pw-badge badge-drop">-{{ p.discount_pct }}%</span>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th class="text-muted small">Historical Min / Avg / Max</th>
+            {% for p in compared %}
+              <td class="text-center small">
+                <div class="text-success fw-semibold">Min: {{ p.min_price | inr }}</div>
+                <div>Avg: {{ p.avg_price | inr }}</div>
+                <div class="text-danger">Max: {{ p.max_price | inr }}</div>
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th class="text-muted small">7-Day Forecast (Est.)</th>
+            {% for p in compared %}
+              {% set f7 = p.forecasts.get(7) %}
+              <td class="text-center small">
+                {% if f7 %}
+                  <strong>{{ f7.predicted_price_inr | inr }}</strong>
+                  <div class="{% if f7.pct_change_vs_current < 0 %}text-success{% elif f7.pct_change_vs_current > 0 %}text-danger{% else %}text-muted{% endif %}">
+                    {{ f7.pct_change_vs_current }}%
+                  </div>
+                {% else %}—{% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th class="text-muted small">15-Day Forecast (Est.)</th>
+            {% for p in compared %}
+              {% set f15 = p.forecasts.get(15) %}
+              <td class="text-center small">
+                {% if f15 %}
+                  <strong>{{ f15.predicted_price_inr | inr }}</strong>
+                  <div class="{% if f15.pct_change_vs_current < 0 %}text-success{% elif f15.pct_change_vs_current > 0 %}text-danger{% else %}text-muted{% endif %}">
+                    {{ f15.pct_change_vs_current }}%
+                  </div>
+                {% else %}—{% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th class="text-muted small">30-Day Forecast (Est.)</th>
+            {% for p in compared %}
+              {% set f30 = p.forecasts.get(30) %}
+              <td class="text-center small">
+                {% if f30 %}
+                  <strong>{{ f30.predicted_price_inr | inr }}</strong>
+                  <div class="{% if f30.pct_change_vs_current < 0 %}text-success{% elif f30.pct_change_vs_current > 0 %}text-danger{% else %}text-muted{% endif %}">
+                    {{ f30.pct_change_vs_current }}%
+                  </div>
+                {% else %}—{% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th class="text-muted small">Smart Recommendation</th>
+            {% for p in compared %}
+              <td class="text-center small">
+                {% if p.recommendation %}
+                  <span class="pw-badge {{ p.recommendation.badge_class }} mb-1">{{ p.recommendation.label }}</span>
+                  <div class="text-muted">{{ p.recommendation.explanation }}</div>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th class="text-muted small">Confidence &amp; Actions</th>
+            {% for p in compared %}
+              <td class="text-center small">
+                <div class="mb-2"><span class="pw-badge badge-ml">{{ p.confidence_level }} Confidence</span></div>
+                <a href="{{ url_for('products.detail', product_id=p.id) }}" class="btn btn-pw-primary btn-sm">View Details</a>
+              </td>
+            {% endfor %}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="small text-muted mt-3">
+      Note: Forecasts are statistical ML estimates based on synthetic demo price history and are not guaranteed.
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    var form = document.getElementById("compareSelectForm");
+    var warn = document.getElementById("compareLimitWarning");
+    if (!form) { return; }
+    form.addEventListener("submit", function (event) {
+      var checked = form.querySelectorAll(".pw-compare-chk:checked").length;
+      if (checked < 2 || checked > 4) {
+        event.preventDefault();
+        if (warn) { warn.classList.remove("d-none"); }
+      } else if (warn) {
+        warn.classList.add("d-none");
+      }
+    });
+  });
+</script>
+{% endblock %}
